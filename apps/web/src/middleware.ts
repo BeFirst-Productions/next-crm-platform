@@ -17,8 +17,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 2. Role-based route gating: only SUPER_ADMIN can access /admin routes
-  if (isAdminRoute && userRole !== "SUPER_ADMIN") {
+  // 2. Role-based route gating:
+  // - /admin/users: strictly SUPER_ADMIN only (staff account management)
+  if (pathname.startsWith("/admin/users") && userRole !== "SUPER_ADMIN") {
+    const dashboardUrl = new URL("/dashboard", request.url);
+    return NextResponse.redirect(dashboardUrl);
+  }
+
+  // - /admin/*: accessible by SUPER_ADMIN and ADMIN (blocks SALES_STAFF, MARKETING_TEAM, etc.)
+  if (isAdminRoute && userRole !== "SUPER_ADMIN" && userRole !== "ADMIN") {
     const dashboardUrl = new URL("/dashboard", request.url);
     return NextResponse.redirect(dashboardUrl);
   }

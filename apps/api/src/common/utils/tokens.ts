@@ -1,4 +1,5 @@
 import jwt, { SignOptions } from "jsonwebtoken";
+import crypto from "crypto";
 import { env } from "@/config/env";
 import { RoleName } from "@/common/constants/roles";
 
@@ -16,7 +17,7 @@ export function signAccessToken(payload: AccessTokenPayload): string {
 }
 
 export function signRefreshToken(userId: string): string {
-  return jwt.sign({ sub: userId }, env.JWT_REFRESH_SECRET, {
+  return jwt.sign({ sub: userId, jti: crypto.randomUUID() }, env.JWT_REFRESH_SECRET, {
     expiresIn: env.JWT_REFRESH_EXPIRES_IN,
   } as SignOptions);
 }

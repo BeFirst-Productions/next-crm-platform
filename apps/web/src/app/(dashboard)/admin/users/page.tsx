@@ -652,17 +652,17 @@ export default function UserManagementPage() {
         prev.map((u) =>
           u.id === editingUser.id
             ? {
-                ...u,
-                name: formName.trim(),
-                email: formEmail.trim(),
-                phone: formPhone.trim(),
-                role: formRole,
-                department: formDepartment,
-                joiningDate: formJoiningDate,
-                salesTarget: Number(formSalesTarget) || 0,
-                commissionRate: Number(formCommissionRate) || 0,
-                status: formStatus,
-              }
+              ...u,
+              name: formName.trim(),
+              email: formEmail.trim(),
+              phone: formPhone.trim(),
+              role: formRole,
+              department: formDepartment,
+              joiningDate: formJoiningDate,
+              salesTarget: Number(formSalesTarget) || 0,
+              commissionRate: Number(formCommissionRate) || 0,
+              status: formStatus,
+            }
             : u
         )
       );
@@ -1127,9 +1127,8 @@ export default function UserManagementPage() {
                   return (
                     <tr
                       key={user.id}
-                      className={`hover:bg-[#0f1d38]/60 transition-colors group ${
-                        isSelected ? "bg-[#0c1f3d]/40" : ""
-                      }`}
+                      className={`hover:bg-[#0f1d38]/60 transition-colors group ${isSelected ? "bg-[#0c1f3d]/40" : ""
+                        }`}
                     >
                       {/* Checkbox */}
                       <td className="py-3 px-3.5 text-center">
@@ -1289,11 +1288,10 @@ export default function UserManagementPage() {
               <button
                 key={pageNum}
                 onClick={() => setCurrentPage(pageNum)}
-                className={`w-7 h-7 rounded-lg text-xs font-semibold transition-all ${
-                  currentPage === pageNum
+                className={`w-7 h-7 rounded-lg text-xs font-semibold transition-all ${currentPage === pageNum
                     ? "bg-blue-600 text-white shadow-sm"
                     : "border border-[#1a2d52] bg-[#0d182e] text-slate-300 hover:bg-[#142647]"
-                }`}
+                  }`}
               >
                 {pageNum}
               </button>
