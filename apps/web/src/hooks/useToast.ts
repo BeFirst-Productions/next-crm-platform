@@ -45,19 +45,25 @@ export const useToastStore = create<ToastStore>((set) => ({
   clearToasts: () => set({ toasts: [] }),
 }));
 
-export function useToast() {
-  const { addToast, removeToast } = useToastStore();
+import * as React from "react";
 
-  return {
-    toast: addToast,
-    dismiss: removeToast,
-    success: (title: string, description?: string) =>
-      addToast({ type: "success", title, description }),
-    error: (title: string, description?: string) =>
-      addToast({ type: "error", title, description }),
-    info: (title: string, description?: string) =>
-      addToast({ type: "info", title, description }),
-    warning: (title: string, description?: string) =>
-      addToast({ type: "warning", title, description }),
-  };
+export function useToast() {
+  const addToast = useToastStore((state) => state.addToast);
+  const removeToast = useToastStore((state) => state.removeToast);
+
+  return React.useMemo(
+    () => ({
+      toast: addToast,
+      dismiss: removeToast,
+      success: (title: string, description?: string) =>
+        addToast({ type: "success", title, description }),
+      error: (title: string, description?: string) =>
+        addToast({ type: "error", title, description }),
+      info: (title: string, description?: string) =>
+        addToast({ type: "info", title, description }),
+      warning: (title: string, description?: string) =>
+        addToast({ type: "warning", title, description }),
+    }),
+    [addToast, removeToast]
+  );
 }

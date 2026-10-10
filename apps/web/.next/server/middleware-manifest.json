@@ -3,30 +3,39 @@
   "middleware": {
     "/": {
       "files": [
-        "server/edge-runtime-webpack.js",
-        "server/middleware.js"
+        "server/edge/chunks/_3a126d25._.js",
+        "server/edge/chunks/[root-of-the-server]__8bd37c4c._.js",
+        "server/edge/chunks/turbopack-apps_web_edge-wrapper_75d3c607.js"
       ],
       "name": "middleware",
       "page": "/",
       "matchers": [
         {
-          "regexp": "^/.*$",
-          "originalSource": "/:path*"
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/dashboard(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
+          "originalSource": "/dashboard/:path*"
+        },
+        {
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/admin(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
+          "originalSource": "/admin/:path*"
+        },
+        {
+          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/login(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
+          "originalSource": "/login"
         }
       ],
       "wasm": [],
       "assets": [],
       "env": {
         "__NEXT_BUILD_ID": "development",
-        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "wdLCrFKEK1V201fxwU5udgNW+H5+UzLF7wK0thw7UVA=",
-        "__NEXT_PREVIEW_MODE_ID": "0e9bece2a704bdad0bce51289204108b",
-        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "f685f0ab2208c854305a9a0f021f98d473e3eade58c045667e2d41f7d0690b9c",
-        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "2a2eb4d117ee56021687ff93be699f087b8375acf10dd69cfbcb431d3736df27"
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "sv39EJ97SFVsVZmTyIHrJX1MKEnJUyk9/Pag6zITlyU=",
+        "__NEXT_PREVIEW_MODE_ID": "54f578bb052ecf15f0896dfb8f181a86",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "1f38cff06edc613e88e69a255c82969abc57d9d0e9ded3731bf8edfa969003c7",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "04aaa74b51d2b19f8360e9e74e36340079d7f3c52d556ed51a33bddd502b5fd4"
       }
     }
   },
-  "functions": {},
   "sortedMiddleware": [
     "/"
-  ]
+  ],
+  "functions": {}
 }

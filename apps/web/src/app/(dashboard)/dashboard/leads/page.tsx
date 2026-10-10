@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Users,
   UserPlus,
@@ -23,24 +25,46 @@ import {
   ArrowUpDown,
   Trash2,
   UserCheck,
+  RefreshCw,
+  Download,
+  Printer,
+  FileSpreadsheet,
+  X,
 } from "lucide-react";
-import type { LeadDto, CreateLeadPayload, LeadStatus } from "@next-digital-crm/shared-types";
+import type {
+  LeadDto,
+  CreateLeadPayload,
+  UpdateLeadPayload,
+  LeadStatsDto,
+} from "@next-digital-crm/shared-types";
 import { LeadFormModal } from "@/components/leads/LeadFormModal";
-import { LeadDetailModal } from "@/components/leads/LeadDetailModal";
 import { ConvertLeadModal } from "@/components/leads/ConvertLeadModal";
 import { ImportLeadsModal } from "@/components/leads/ImportLeadsModal";
-import { apiClient } from "@/lib/api-client";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/useToast";
+import {
+  fetchLeads,
+  fetchLeadStats,
+  fetchLeadSources,
+  fetchStaffMembers,
+  createLead,
+  updateLead,
+  deleteLead,
+  convertLead,
+} from "@/lib/leads-api";
 
-// Extended interface to fully match the design in the screenshot
-export interface LeadItem {
+// Item interface formatted for presentation in the UI table
+export interface DisplayLeadItem {
   id: string;
   leadId: string;
   companyName: string;
   contactPerson: string;
   phone: string;
   email: string;
-  source: "Website" | "Referral" | "Social Media" | "Google Ads" | "Walk-in" | "Exhibition";
+  source: string;
   assignedTo: {
+    id?: string;
     name: string;
     avatar?: string;
   };
@@ -57,506 +81,309 @@ export interface LeadItem {
   priority: "High" | "Medium" | "Low";
   lastFollowUp: {
     date: string;
-    type: string; // e.g. "Called", "Meeting", "Email", "WhatsApp", "New Lead", "Declined"
+    type: string;
   };
-  nextFollowUp: string; // date string or "-"
-  // Underlying LeadDto data for modals
-  rawDto?: Partial<LeadDto>;
+  nextFollowUp: string;
+  createdAt?: string;
+  rawDto: LeadDto;
 }
 
-// 10 leads precisely matching the user's provided screenshot
-const INITIAL_LEADS_DATA: LeadItem[] = [
-  {
-    id: "lead-1250",
-    leadId: "LD-1250",
-    companyName: "Bright Solutions LLC",
-    contactPerson: "Ahmed Khan",
-    phone: "+971 50 123 4567",
-    email: "ahmed@brightsolutions.ae",
-    source: "Website",
-    assignedTo: {
-      name: "Rahul Sharma",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Interested",
-    priority: "High",
-    lastFollowUp: {
-      date: "20 May 2026",
-      type: "Called",
-    },
-    nextFollowUp: "24 May 2026",
-    rawDto: {
-      id: "lead-1250",
-      customLeadId: "LD-1250",
-      companyName: "Bright Solutions LLC",
-      contactPerson: "Ahmed Khan",
-      phone: "+971 50 123 4567",
-      email: "ahmed@brightsolutions.ae",
-      status: "INTERESTED" as LeadStatus,
-      value: 28000,
-      proposalValue: 28000,
-      servicesRequired: "Branding, SEO & Marketing Retainer",
-    },
-  },
-  {
-    id: "lead-1249",
-    leadId: "LD-1249",
-    companyName: "Future Tech",
-    contactPerson: "Rahul Sharma",
-    phone: "+971 55 987 6543",
-    email: "info@futuretech.ae",
-    source: "Referral",
-    assignedTo: {
-      name: "Fatima Ali",
-      avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Proposal Sent",
-    priority: "Medium",
-    lastFollowUp: {
-      date: "19 May 2026",
-      type: "Meeting",
-    },
-    nextFollowUp: "22 May 2026",
-    rawDto: {
-      id: "lead-1249",
-      customLeadId: "LD-1249",
-      companyName: "Future Tech",
-      contactPerson: "Rahul Sharma",
-      phone: "+971 55 987 6543",
-      email: "info@futuretech.ae",
-      status: "PROPOSAL_SENT" as LeadStatus,
-      value: 45000,
-      proposalValue: 45000,
-      proposalSent: true,
-      servicesRequired: "Full Stack Web & Performance Ads",
-    },
-  },
-  {
-    id: "lead-1248",
-    leadId: "LD-1248",
-    companyName: "Oceanic Group",
-    contactPerson: "Fatima Ali",
-    phone: "+971 52 456 7890",
-    email: "contact@oceanic.ae",
-    source: "Social Media",
-    assignedTo: {
-      name: "Jason D'Souza",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Negotiation",
-    priority: "High",
-    lastFollowUp: {
-      date: "18 May 2026",
-      type: "Email",
-    },
-    nextFollowUp: "21 May 2026",
-    rawDto: {
-      id: "lead-1248",
-      customLeadId: "LD-1248",
-      companyName: "Oceanic Group",
-      contactPerson: "Fatima Ali",
-      phone: "+971 52 456 7890",
-      email: "contact@oceanic.ae",
-      status: "NEGOTIATION" as LeadStatus,
-      value: 62000,
-      proposalValue: 58000,
-      servicesRequired: "Corporate Identity & Social Media Management",
-    },
-  },
-  {
-    id: "lead-1247",
-    leadId: "LD-1247",
-    companyName: "Vision Marketing",
-    contactPerson: "Jason D'Souza",
-    phone: "+971 54 321 6789",
-    email: "hello@visionmkt.ae",
-    source: "Google Ads",
-    assignedTo: {
-      name: "Neha Patel",
-      avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Contacted",
-    priority: "Low",
-    lastFollowUp: {
-      date: "17 May 2026",
-      type: "Called",
-    },
-    nextFollowUp: "20 May 2026",
-    rawDto: {
-      id: "lead-1247",
-      customLeadId: "LD-1247",
-      companyName: "Vision Marketing",
-      contactPerson: "Jason D'Souza",
-      phone: "+971 54 321 6789",
-      email: "hello@visionmkt.ae",
-      status: "CONTACTED" as LeadStatus,
-      value: 18000,
-      servicesRequired: "Lead Generation Campaign",
-    },
-  },
-  {
-    id: "lead-1246",
-    leadId: "LD-1246",
-    companyName: "Creative Minds",
-    contactPerson: "Neha Patel",
-    phone: "+971 58 654 1237",
-    email: "info@creativeminds.ae",
-    source: "Website",
-    assignedTo: {
-      name: "Rahul Sharma",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Interested",
-    priority: "Medium",
-    lastFollowUp: {
-      date: "16 May 2026",
-      type: "WhatsApp",
-    },
-    nextFollowUp: "19 May 2026",
-    rawDto: {
-      id: "lead-1246",
-      customLeadId: "LD-1246",
-      companyName: "Creative Minds",
-      contactPerson: "Neha Patel",
-      phone: "+971 58 654 1237",
-      email: "info@creativeminds.ae",
-      status: "INTERESTED" as LeadStatus,
-      value: 32000,
-      servicesRequired: "Brand Collateral & Website Redesign",
-    },
-  },
-  {
-    id: "lead-1245",
-    leadId: "LD-1245",
-    companyName: "Digital Wave",
-    contactPerson: "Vikram Singh",
-    phone: "+971 56 789 4561",
-    email: "contact@digitalwave.ae",
-    source: "Referral",
-    assignedTo: {
-      name: "Vikram Singh",
-      avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Follow-up",
-    priority: "Medium",
-    lastFollowUp: {
-      date: "15 May 2026",
-      type: "Email",
-    },
-    nextFollowUp: "18 May 2026",
-    rawDto: {
-      id: "lead-1245",
-      customLeadId: "LD-1245",
-      companyName: "Digital Wave",
-      contactPerson: "Vikram Singh",
-      phone: "+971 56 789 4561",
-      email: "contact@digitalwave.ae",
-      status: "FOLLOW_UP" as LeadStatus,
-      value: 22000,
-      servicesRequired: "Google Ads & Social Media Outreach",
-    },
-  },
-  {
-    id: "lead-1244",
-    leadId: "LD-1244",
-    companyName: "Alpha Industries",
-    contactPerson: "Priya Nair",
-    phone: "+971 55 147 2580",
-    email: "info@alphaind.ae",
-    source: "Walk-in",
-    assignedTo: {
-      name: "Priya Nair",
-      avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "New",
-    priority: "High",
-    lastFollowUp: {
-      date: "14 May 2026",
-      type: "New Lead",
-    },
-    nextFollowUp: "17 May 2026",
-    rawDto: {
-      id: "lead-1244",
-      customLeadId: "LD-1244",
-      companyName: "Alpha Industries",
-      contactPerson: "Priya Nair",
-      phone: "+971 55 147 2580",
-      email: "info@alphaind.ae",
-      status: "NEW" as LeadStatus,
-      value: 50000,
-      servicesRequired: "Enterprise CRM & Custom Web Portal",
-    },
-  },
-  {
-    id: "lead-1243",
-    leadId: "LD-1243",
-    companyName: "Business Boosters",
-    contactPerson: "Arjun Mehta",
-    phone: "+971 50 369 8521",
-    email: "hello@boosters.ae",
-    source: "Exhibition",
-    assignedTo: {
-      name: "Arjun Mehta",
-      avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Not Interested",
-    priority: "Low",
-    lastFollowUp: {
-      date: "13 May 2026",
-      type: "Called",
-    },
-    nextFollowUp: "-",
-    rawDto: {
-      id: "lead-1243",
-      customLeadId: "LD-1243",
-      companyName: "Business Boosters",
-      contactPerson: "Arjun Mehta",
-      phone: "+971 50 369 8521",
-      email: "hello@boosters.ae",
-      status: "NOT_INTERESTED" as LeadStatus,
-      value: 0,
-    },
-  },
-  {
-    id: "lead-1242",
-    leadId: "LD-1242",
-    companyName: "Secure IT Solutions",
-    contactPerson: "Sneha Verma",
-    phone: "+971 52 741 9630",
-    email: "contact@secureit.ae",
-    source: "Website",
-    assignedTo: {
-      name: "Fatima Ali",
-      avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "Lost",
-    priority: "Medium",
-    lastFollowUp: {
-      date: "12 May 2026",
-      type: "Declined",
-    },
-    nextFollowUp: "-",
-    rawDto: {
-      id: "lead-1242",
-      customLeadId: "LD-1242",
-      companyName: "Secure IT Solutions",
-      contactPerson: "Sneha Verma",
-      phone: "+971 52 741 9630",
-      email: "contact@secureit.ae",
-      status: "LOST" as LeadStatus,
-      value: 30000,
-    },
-  },
-  {
-    id: "lead-1241",
-    leadId: "LD-1241",
-    companyName: "Global Traders",
-    contactPerson: "Daniel George",
-    phone: "+971 54 852 7410",
-    email: "info@globaltraders.ae",
-    source: "Referral",
-    assignedTo: {
-      name: "Jason D'Souza",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=96&h=96&fit=crop&crop=faces",
-    },
-    status: "New",
-    priority: "Low",
-    lastFollowUp: {
-      date: "11 May 2026",
-      type: "New Lead",
-    },
-    nextFollowUp: "14 May 2026",
-    rawDto: {
-      id: "lead-1241",
-      customLeadId: "LD-1241",
-      companyName: "Global Traders",
-      contactPerson: "Daniel George",
-      phone: "+971 54 852 7410",
-      email: "info@globaltraders.ae",
-      status: "NEW" as LeadStatus,
-      value: 15000,
-      servicesRequired: "Product Catalog & Export Web Platform",
-    },
-  },
-];
+// Initial empty stats before live aggregation from database
+const INITIAL_STATS: LeadStatsDto = {
+  totalLeads: { count: 0, trendPercentage: 0, trendDirection: "up" },
+  newLeads: { count: 0, trendPercentage: 0, trendDirection: "up" },
+  interestedLeads: { count: 0, trendPercentage: 0, trendDirection: "up" },
+  wonDeals: { count: 0, trendPercentage: 0, trendDirection: "up" },
+  lostLeads: { count: 0, trendPercentage: 0, trendDirection: "up" },
+  notInterestedLeads: { count: 0, trendPercentage: 0, trendDirection: "down" },
+  pipelineStages: [
+    { id: "New", label: "New", count: 0, pct: "0.0%", bgColor: "#1e3a8a", hoverColor: "#1d4ed8" },
+    { id: "Contacted", label: "Contacted", count: 0, pct: "0.0%", bgColor: "#1d4ed8", hoverColor: "#2563eb" },
+    { id: "Interested", label: "Interested", count: 0, pct: "0.0%", bgColor: "#0284c7", hoverColor: "#0ea5e9" },
+    { id: "Follow-up", label: "Follow-up", count: 0, pct: "0.0%", bgColor: "#6366f1", hoverColor: "#7c3aed" },
+    { id: "Proposal Sent", label: "Proposal Sent", count: 0, pct: "0.0%", bgColor: "#9333ea", hoverColor: "#a855f7" },
+    { id: "Negotiation", label: "Negotiation", count: 0, pct: "0.0%", bgColor: "#d97706", hoverColor: "#f59e0b" },
+    { id: "Won", label: "Won", count: 0, pct: "0.0%", bgColor: "#059669", hoverColor: "#10b981" },
+    { id: "Lost", label: "Lost", count: 0, pct: "0.0%", bgColor: "#dc2626", hoverColor: "#ef4444" },
+    { id: "Not Interested", label: "Not Interested", count: 0, pct: "0.0%", bgColor: "#334155", hoverColor: "#475569" },
+  ],
+};
 
-// Chevron Funnel Stages definition with exact colors, counts, percentages from screenshot
-const PIPELINE_STAGES = [
-  {
-    id: "New",
-    label: "New",
-    count: 246,
-    pct: "19.7%",
-    bgColor: "#1e3a8a", // Dark blue
-    hoverColor: "#1d4ed8",
-  },
-  {
-    id: "Contacted",
-    label: "Contacted",
-    count: 312,
-    pct: "25.0%",
-    bgColor: "#1d4ed8", // Royal blue
-    hoverColor: "#2563eb",
-  },
-  {
-    id: "Interested",
-    label: "Interested",
-    count: 220,
-    pct: "17.6%",
-    bgColor: "#0284c7", // Teal/Cyan
-    hoverColor: "#0ea5e9",
-  },
-  {
-    id: "Follow-up",
-    label: "Follow-up",
-    count: 156,
-    pct: "12.5%",
-    bgColor: "#6366f1", // Indigo / Purple
-    hoverColor: "#7c3aed",
-  },
-  {
-    id: "Proposal Sent",
-    label: "Proposal Sent",
-    count: 98,
-    pct: "7.8%",
-    bgColor: "#9333ea", // Magenta / Purple
-    hoverColor: "#a855f7",
-  },
-  {
-    id: "Negotiation",
-    label: "Negotiation",
-    count: 98,
-    pct: "7.8%",
-    bgColor: "#d97706", // Amber / Orange
-    hoverColor: "#f59e0b",
-  },
-  {
-    id: "Won",
-    label: "Won",
-    count: 142,
-    pct: "11.4%",
-    bgColor: "#059669", // Emerald Green
-    hoverColor: "#10b981",
-  },
-  {
-    id: "Lost",
-    label: "Lost",
-    count: 80,
-    pct: "6.4%",
-    bgColor: "#dc2626", // Crimson Red
-    hoverColor: "#ef4444",
-  },
-  {
-    id: "Not Interested",
-    label: "Not Interested",
-    count: 68,
-    pct: "5.4%",
-    bgColor: "#334155", // Slate Gray
-    hoverColor: "#475569",
-  },
-];
+function mapStatusToDisplay(status?: string): DisplayLeadItem["status"] {
+  if (!status) return "New";
+  const s = status.toUpperCase().replace(/[-\s]+/g, "_");
+  switch (s) {
+    case "NEW":
+      return "New";
+    case "CONTACTED":
+      return "Contacted";
+    case "QUALIFIED":
+    case "INTERESTED":
+      return "Interested";
+    case "FOLLOW_UP":
+    case "FOLLOWUP":
+      return "Follow-up";
+    case "PROPOSAL_SENT":
+    case "PROPOSAL":
+      return "Proposal Sent";
+    case "NEGOTIATION":
+      return "Negotiation";
+    case "APPROVED":
+    case "CONTRACT_SIGNED":
+    case "CLIENT":
+    case "WON":
+      return "Won";
+    case "LOST":
+      return "Lost";
+    case "REJECTED":
+    case "NOT_INTERESTED":
+      return "Not Interested";
+    default:
+      return "New";
+  }
+}
+
+function mapDisplayToBackendStatus(display: string): string {
+  switch (display) {
+    case "New":
+      return "NEW";
+    case "Contacted":
+      return "CONTACTED";
+    case "Interested":
+      return "INTERESTED";
+    case "Follow-up":
+      return "FOLLOW_UP";
+    case "Proposal Sent":
+      return "PROPOSAL_SENT";
+    case "Negotiation":
+      return "NEGOTIATION";
+    case "Won":
+      return "WON";
+    case "Lost":
+      return "LOST";
+    case "Not Interested":
+      return "NOT_INTERESTED";
+    default:
+      return "NEW";
+  }
+}
+
+function mapPriorityToDisplay(priority?: string | null): "High" | "Medium" | "Low" {
+  if (!priority) return "Medium";
+  const p = priority.toUpperCase();
+  if (p === "HIGH") return "High";
+  if (p === "LOW") return "Low";
+  return "Medium";
+}
+
+function formatLeadDate(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatContactMethod(method?: string | null): string {
+  if (!method) return "Called";
+  switch (method.toUpperCase()) {
+    case "CALL":
+      return "Called";
+    case "IN_PERSON_MEETING":
+      return "Meeting";
+    case "EMAIL":
+      return "Email";
+    case "WHATSAPP":
+      return "WhatsApp";
+    case "OTHER":
+      return "New Lead";
+    default:
+      return method;
+  }
+}
+
+function isImportedLead(lead: DisplayLeadItem): boolean {
+  const remarks = String(lead.rawDto?.remarks || "").toLowerCase();
+  const notes = String((lead.rawDto as any)?.additionalNotes || "").toLowerCase();
+  const source = String(lead.source || "").toLowerCase();
+  const sourceInput = String((lead.rawDto as any)?.sourceInput || "").toLowerCase();
+  const companyName = String(lead.companyName || "").toLowerCase();
+
+  return (
+    remarks.includes("[imported]") ||
+    notes.includes("[imported]") ||
+    remarks.includes("import") ||
+    notes.includes("import") ||
+    source.includes("import") ||
+    source.includes("csv") ||
+    source.includes("excel") ||
+    source.includes("spreadsheet") ||
+    sourceInput.includes("import") ||
+    sourceInput.includes("csv") ||
+    sourceInput.includes("excel") ||
+    companyName.includes("updated via import") ||
+    companyName.includes("imported")
+  );
+}
 
 export default function LeadManagementPage() {
-  const [leads, setLeads] = React.useState<LeadItem[]>(INITIAL_LEADS_DATA);
+  const router = useRouter();
+  const { user } = useAuth();
+  const toast = useToast();
+
+  // Primary State
+  const [leads, setLeads] = React.useState<DisplayLeadItem[]>([]);
+  const [stats, setStats] = React.useState<LeadStatsDto>(INITIAL_STATS);
+  const [sources, setSources] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [staffList, setStaffList] = React.useState<Array<{ id: string; name: string; avatarUrl?: string }>>([]);
+
+  // Loading & Selection
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
 
-  // Search & Filters
-  const [searchQuery, setSearchQuery] = React.useState<string>("");
+  // Filters & Search
+  const [searchInput, setSearchInput] = React.useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = React.useState<string>("");
   const [statusFilter, setStatusFilter] = React.useState<string>("All Status");
   const [priorityFilter, setPriorityFilter] = React.useState<string>("All Priority");
   const [sourceFilter, setSourceFilter] = React.useState<string>("All Source");
   const [staffFilter, setStaffFilter] = React.useState<string>("All Staff");
 
-  // Sorting
-  const [sortField, setSortField] = React.useState<keyof LeadItem>("leadId");
+  // Sorting: default to null so backend order (newest first) is preserved
+  const [sortField, setSortField] = React.useState<keyof DisplayLeadItem | null>(null);
   const [sortOrder, setSortOrder] = React.useState<"asc" | "desc">("desc");
 
   // Pagination
   const [currentPage, setCurrentPage] = React.useState<number>(1);
   const [pageSize, setPageSize] = React.useState<number>(10);
+  const [totalCount, setTotalCount] = React.useState<number>(0);
+  const [totalPages, setTotalPages] = React.useState<number>(1);
 
-  // Modals
+  // Modals State
   const [isAddEditOpen, setIsAddEditOpen] = React.useState<boolean>(false);
   const [selectedLeadForEdit, setSelectedLeadForEdit] = React.useState<LeadDto | null>(null);
-
-  const [isDetailOpen, setIsDetailOpen] = React.useState<boolean>(false);
-  const [selectedLeadForDetail, setSelectedLeadForDetail] = React.useState<LeadDto | null>(null);
 
   const [isConvertOpen, setIsConvertOpen] = React.useState<boolean>(false);
   const [selectedLeadForConvert, setSelectedLeadForConvert] = React.useState<LeadDto | null>(null);
 
   const [isImportOpen, setIsImportOpen] = React.useState<boolean>(false);
-  const [activeMenuId, setActiveMenuId] = React.useState<string | null>(null);
   const [moreOptionsOpen, setMoreOptionsOpen] = React.useState<boolean>(false);
 
-  // Fetch real API leads if available, gracefully keeping defaults
+  // Debounce search query to avoid infinite looping and network hammering
   React.useEffect(() => {
-    const loadApiLeads = async () => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Load auxiliary data (sources and staff members) once on mount
+  React.useEffect(() => {
+    async function loadAuxiliaryData() {
       try {
-        const res = await apiClient<{ items: LeadDto[] }>("/leads");
-        if (res.data?.items && Array.isArray(res.data.items) && res.data.items.length > 0) {
-          const apiMapped: LeadItem[] = res.data.items.map((item, idx) => ({
-            id: item.id || `lead-${idx}`,
-            leadId: item.customLeadId || `LD-${1200 + idx}`,
-            companyName: item.companyName,
-            contactPerson: item.contactPerson,
-            phone: item.phone || "+971 50 000 0000",
-            email: item.email || "info@client.ae",
-            source: (item.source?.name as any) || "Website",
-            assignedTo: {
-              name: item.assignedStaff?.name || "Rahul Sharma",
-            },
-            status: mapDtoStatusToDisplay(item.status),
-            priority: "Medium",
-            lastFollowUp: {
-              date: item.firstContactDate ? item.firstContactDate.split("T")[0] : "20 May 2026",
-              type: item.contactMethod || "Called",
-            },
-            nextFollowUp: item.followUpDate ? item.followUpDate.split("T")[0] : "-",
-            rawDto: item,
-          }));
-
-          // Merge: Show API leads first, followed by default mock to preserve screenshot aesthetic
-          setLeads((prev) => {
-            const existingIds = new Set(apiMapped.map((l) => l.leadId));
-            const uniqueMock = prev.filter((m) => !existingIds.has(m.leadId));
-            return [...apiMapped, ...uniqueMock];
-          });
-        }
+        const [sourcesRes, staffRes] = await Promise.all([
+          fetchLeadSources(),
+          fetchStaffMembers(),
+        ]);
+        if (sourcesRes.length > 0) setSources(sourcesRes);
+        if (staffRes.length > 0) setStaffList(staffRes);
       } catch {
-        // Keep pristine mock state matching screenshot
+        // Handled silently
       }
-    };
-
-    loadApiLeads();
+    }
+    loadAuxiliaryData();
   }, []);
 
-  function mapDtoStatusToDisplay(status: string): LeadItem["status"] {
-    switch (status) {
-      case "NEW":
-        return "New";
-      case "CONTACTED":
-        return "Contacted";
-      case "QUALIFIED":
-      case "INTERESTED":
-        return "Interested";
-      case "FOLLOW_UP":
-        return "Follow-up";
-      case "PROPOSAL_SENT":
-        return "Proposal Sent";
-      case "NEGOTIATION":
-        return "Negotiation";
-      case "CLIENT":
-      case "WON":
-        return "Won";
-      case "LOST":
-        return "Lost";
-      case "NOT_INTERESTED":
-        return "Not Interested";
-      default:
-        return "New";
+  // Fetch Stats once on mount and upon data mutations
+  const loadStats = React.useCallback(async () => {
+    try {
+      const statsData = await fetchLeadStats();
+      if (statsData) {
+        setStats(statsData);
+      }
+    } catch {
+      // Retain fallback stats
     }
-  }
+  }, []);
+
+  // Fetch Leads List from Backend API
+  const loadLeads = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetchLeads({
+        page: currentPage,
+        limit: pageSize,
+        status: statusFilter !== "All Status" ? mapDisplayToBackendStatus(statusFilter) : undefined,
+        priority: priorityFilter !== "All Priority" ? priorityFilter.toUpperCase() : undefined,
+        source: sourceFilter !== "All Source" ? sourceFilter : undefined,
+        staff: staffFilter !== "All Staff" ? staffFilter : undefined,
+        search: debouncedSearch || undefined,
+      });
+
+      if (response.items && Array.isArray(response.items)) {
+        const mappedItems: DisplayLeadItem[] = response.items.map((dto, idx) => ({
+          id: dto.id,
+          leadId: dto.customLeadId || `LD-${(currentPage - 1) * pageSize + idx + 1}`,
+          companyName: dto.companyName || "-",
+          contactPerson: dto.contactPerson || "-",
+          phone: dto.phone || "-",
+          email: dto.email || "-",
+          source: dto.source?.name || "Website",
+          assignedTo: {
+            id: dto.assignedStaffId || undefined,
+            name: dto.assignedStaff?.name || "Unassigned",
+            avatar: (dto.assignedStaff as any)?.avatarUrl || undefined,
+          },
+          status: mapStatusToDisplay(dto.status),
+          priority: mapPriorityToDisplay(dto.priority),
+          lastFollowUp: {
+            date: formatLeadDate(dto.firstContactDate),
+            type: formatContactMethod(dto.contactMethod),
+          },
+          nextFollowUp: formatLeadDate(dto.followUpDate),
+          createdAt: dto.createdAt || "",
+          rawDto: dto,
+        }));
+
+        setLeads(mappedItems);
+        if (response.meta) {
+          setTotalCount(response.meta.total);
+          setTotalPages(response.meta.totalPages);
+        }
+      }
+    } catch (err: any) {
+      console.error("Failed to load leads from API:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, pageSize, statusFilter, priorityFilter, sourceFilter, staffFilter, debouncedSearch]);
+
+  // Initial stats load
+  React.useEffect(() => {
+    loadStats();
+  }, [loadStats]);
+
+  // Trigger lead fetching whenever filters, pagination, or debounced search change
+  React.useEffect(() => {
+    loadLeads();
+  }, [loadLeads]);
+
+  // Check if any filters are actively applied
+  const hasActiveFilters = Boolean(
+    statusFilter !== "All Status" ||
+    priorityFilter !== "All Priority" ||
+    sourceFilter !== "All Source" ||
+    staffFilter !== "All Staff" ||
+    debouncedSearch !== ""
+  );
 
   // Handle select all checkbox
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -573,186 +400,152 @@ export default function LeadManagementPage() {
     );
   };
 
-  // Reset all filters
-  const handleResetFilters = () => {
-    setSearchQuery("");
+  // Reset all filters and restore table content
+  const handleResetFilters = React.useCallback(async () => {
+    setSearchInput("");
+    setDebouncedSearch("");
     setStatusFilter("All Status");
     setPriorityFilter("All Priority");
     setSourceFilter("All Source");
     setStaffFilter("All Staff");
-  };
+    setSortField(null);
+    setSortOrder("desc");
+    setSelectedIds([]);
+    setCurrentPage(1);
 
-  // Filter leads
-  const filteredLeads = leads.filter((lead) => {
-    // Search
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match =
-        lead.leadId.toLowerCase().includes(q) ||
-        lead.companyName.toLowerCase().includes(q) ||
-        lead.contactPerson.toLowerCase().includes(q) ||
-        lead.email.toLowerCase().includes(q) ||
-        lead.phone.toLowerCase().includes(q);
-      if (!match) return false;
+    setIsLoading(true);
+    try {
+      const response = await fetchLeads({
+        page: 1,
+        limit: pageSize,
+      });
+
+      if (response.items && Array.isArray(response.items)) {
+        const mappedItems: DisplayLeadItem[] = response.items.map((dto, idx) => ({
+          id: dto.id,
+          leadId: dto.customLeadId || `LD-${idx + 1}`,
+          companyName: dto.companyName || "-",
+          contactPerson: dto.contactPerson || "-",
+          phone: dto.phone || "-",
+          email: dto.email || "-",
+          source: dto.source?.name || "Website",
+          assignedTo: {
+            id: dto.assignedStaffId || undefined,
+            name: dto.assignedStaff?.name || "Unassigned",
+            avatar: (dto.assignedStaff as any)?.avatarUrl || undefined,
+          },
+          status: mapStatusToDisplay(dto.status),
+          priority: mapPriorityToDisplay(dto.priority),
+          lastFollowUp: {
+            date: formatLeadDate(dto.firstContactDate),
+            type: formatContactMethod(dto.contactMethod),
+          },
+          nextFollowUp: formatLeadDate(dto.followUpDate),
+          createdAt: dto.createdAt || "",
+          rawDto: dto,
+        }));
+
+        setLeads(mappedItems);
+        if (response.meta) {
+          setTotalCount(response.meta.total);
+          setTotalPages(response.meta.totalPages);
+        }
+      }
+      loadStats();
+      toast.success("Table Reset", "All filters cleared and full pipeline restored.");
+    } catch (err: any) {
+      console.error("Failed to reset leads table:", err);
+    } finally {
+      setIsLoading(false);
     }
+  }, [pageSize, loadStats, toast]);
 
-    // Status filter
-    if (statusFilter !== "All Status" && lead.status !== statusFilter) {
-      return false;
-    }
+  // Sorting in table with natural alphanumeric collation
+  const sortedLeads = React.useMemo(() => {
+    if (!sortField) return leads;
+    return [...leads].sort((a, b) => {
+      const aRaw = a[sortField];
+      const bRaw = b[sortField];
 
-    // Priority filter
-    if (priorityFilter !== "All Priority" && lead.priority !== priorityFilter) {
-      return false;
-    }
+      let aVal = "";
+      let bVal = "";
 
-    // Source filter
-    if (sourceFilter !== "All Source" && lead.source !== sourceFilter) {
-      return false;
-    }
+      if (typeof aRaw === "object" && aRaw !== null) {
+        aVal = (aRaw as any).name || (aRaw as any).date || "";
+      } else if (aRaw !== undefined && aRaw !== null) {
+        aVal = String(aRaw);
+      }
 
-    // Staff filter
-    if (staffFilter !== "All Staff" && lead.assignedTo.name !== staffFilter) {
-      return false;
-    }
+      if (typeof bRaw === "object" && bRaw !== null) {
+        bVal = (bRaw as any).name || (bRaw as any).date || "";
+      } else if (bRaw !== undefined && bRaw !== null) {
+        bVal = String(bRaw);
+      }
 
-    return true;
-  });
+      const cmp = aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: "base" });
+      return sortOrder === "asc" ? cmp : -cmp;
+    });
+  }, [leads, sortField, sortOrder]);
 
-  // Sort leads
-  const sortedLeads = [...filteredLeads].sort((a, b) => {
-    const aRaw = a[sortField];
-    const bRaw = b[sortField];
-
-    let aVal = "";
-    let bVal = "";
-
-    if (typeof aRaw === "object" && aRaw !== null) {
-      aVal = (aRaw as any).name || (aRaw as any).date || "";
-    } else if (aRaw !== undefined && aRaw !== null) {
-      aVal = String(aRaw);
-    }
-
-    if (typeof bRaw === "object" && bRaw !== null) {
-      bVal = (bRaw as any).name || (bRaw as any).date || "";
-    } else if (bRaw !== undefined && bRaw !== null) {
-      bVal = String(bRaw);
-    }
-
-    if (aVal === bVal) return 0;
-    if (sortOrder === "asc") {
-      return aVal > bVal ? 1 : -1;
-    } else {
-      return aVal < bVal ? 1 : -1;
-    }
-  });
-
-  const handleSort = (field: keyof LeadItem) => {
+  const handleSort = (field: keyof DisplayLeadItem) => {
     if (sortField === field) {
-      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+      if (sortOrder === "asc") {
+        setSortOrder("desc");
+      } else {
+        setSortField(null);
+        setSortOrder("desc");
+      }
     } else {
       setSortField(field);
       setSortOrder("asc");
     }
   };
 
-  // Convert LeadItem to LeadDto for modals
-  const toLeadDto = (lead: LeadItem): LeadDto => {
-    return {
-      id: lead.id,
-      customLeadId: lead.leadId,
-      date: new Date().toISOString(),
-      companyName: lead.companyName,
-      contactPerson: lead.contactPerson,
-      phone: lead.phone,
-      email: lead.email,
-      status: (lead.status.toUpperCase().replace(/\s+/g, "_") as any) || "NEW",
-      conversionStatus: lead.status === "Won" ? "CONVERTED" : "PENDING",
-      value: lead.rawDto?.value || 35000,
-      proposalValue: lead.rawDto?.proposalValue || 35000,
-      servicesRequired: lead.rawDto?.servicesRequired || "Digital Marketing",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      createdById: "usr-admin-01",
+  // Actions
+  const handleOpenEdit = (lead: DisplayLeadItem) => {
+    router.push(`/dashboard/leads/${lead.id}/edit`);
+  };
+
+  const handleOpenConvert = (lead: DisplayLeadItem) => {
+    setSelectedLeadForConvert({
       ...lead.rawDto,
-    };
-  };
-
-  const handleOpenDetail = (lead: LeadItem) => {
-    setSelectedLeadForDetail(toLeadDto(lead));
-    setIsDetailOpen(true);
-  };
-
-  const handleOpenEdit = (lead: LeadItem) => {
-    setSelectedLeadForEdit(toLeadDto(lead));
-    setIsAddEditOpen(true);
-  };
-
-  const handleOpenConvert = (lead: LeadItem) => {
-    setSelectedLeadForConvert(toLeadDto(lead));
+      customLeadId: lead.rawDto?.customLeadId || lead.leadId,
+    });
     setIsConvertOpen(true);
   };
 
-  const handleDeleteLead = (id: string) => {
-    if (confirm("Are you sure you want to remove this lead?")) {
-      setLeads((prev) => prev.filter((l) => l.id !== id));
-      setActiveMenuId(null);
+  const handleDeleteLead = async (id: string) => {
+    if (!confirm("Are you sure you want to remove this lead?")) return;
+    try {
+      await deleteLead(id);
+      toast.success("Lead Deleted", "Lead was permanently removed.");
+      loadLeads();
+      loadStats();
+    } catch (err: any) {
+      toast.error("Delete Failed", err.message || "Failed to delete lead");
     }
   };
 
   const handleSaveLead = async (payload: Partial<CreateLeadPayload>) => {
-    if (selectedLeadForEdit) {
-      // Edit
-      setLeads((prev) =>
-        prev.map((l) => {
-          if (l.id === selectedLeadForEdit.id) {
-            return {
-              ...l,
-              companyName: payload.companyName || l.companyName,
-              contactPerson: payload.contactPerson || l.contactPerson,
-              phone: payload.phone || l.phone,
-              email: payload.email || l.email,
-              status: payload.status ? mapDtoStatusToDisplay(payload.status) : l.status,
-              rawDto: {
-                ...l.rawDto,
-                ...payload,
-              },
-            };
-          }
-          return l;
-        })
-      );
-    } else {
-      // New
-      const newLeadId = `LD-${1251 + leads.length}`;
-      const newLead: LeadItem = {
-        id: `lead-${Date.now()}`,
-        leadId: payload.customLeadId || newLeadId,
-        companyName: payload.companyName || "New Prospect LLC",
-        contactPerson: payload.contactPerson || "Lead Contact",
-        phone: payload.phone || "+971 50 000 0000",
-        email: payload.email || "prospect@example.com",
-        source: "Website",
-        assignedTo: {
-          name: "Rahul Sharma",
-          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=faces",
-        },
-        status: payload.status ? mapDtoStatusToDisplay(payload.status) : "New",
-        priority: "High",
-        lastFollowUp: {
-          date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-          type: "New Lead",
-        },
-        nextFollowUp: "28 May 2026",
-        rawDto: payload as any,
-      };
-      setLeads((prev) => [newLead, ...prev]);
+    try {
+      if (selectedLeadForEdit && selectedLeadForEdit.id) {
+        await updateLead(selectedLeadForEdit.id, payload as UpdateLeadPayload);
+        toast.success("Lead Updated", "Lead details saved successfully.");
+      } else {
+        await createLead(payload as CreateLeadPayload);
+        toast.success("Lead Created", "New lead created successfully.");
+      }
+      setIsAddEditOpen(false);
+      setSelectedLeadForEdit(null);
+      loadLeads();
+      loadStats();
+    } catch (err: any) {
+      toast.error("Operation Failed", err.message || "Failed to save lead");
     }
-    setIsAddEditOpen(false);
   };
 
-  // Render Status Badge
-  const renderStatusBadge = (status: LeadItem["status"]) => {
+  // Status Badge Renderer
+  const renderStatusBadge = (status: DisplayLeadItem["status"]) => {
     switch (status) {
       case "Interested":
         return (
@@ -817,8 +610,8 @@ export default function LeadManagementPage() {
     }
   };
 
-  // Render Source Badge
-  const renderSourceBadge = (source: LeadItem["source"]) => {
+  // Source Badge Renderer
+  const renderSourceBadge = (source: string) => {
     switch (source) {
       case "Website":
         return (
@@ -856,34 +649,58 @@ export default function LeadManagementPage() {
             Exhibition
           </span>
         );
-      default:
+      case "CSV / Excel Import":
+      case "Excel Import":
+      case "CSV Import":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+            <FileSpreadsheet className="w-3 h-3 text-emerald-400 shrink-0" />
+            <span>{source}</span>
+          </span>
+        );
+      default: {
+        const lower = (source || "").toLowerCase();
+        if (
+          lower.includes("import") ||
+          lower.includes("csv") ||
+          lower.includes("excel") ||
+          lower.includes("spreadsheet")
+        ) {
+          return (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+              <FileSpreadsheet className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span>{source}</span>
+            </span>
+          );
+        }
         return (
           <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
             {source}
           </span>
         );
+      }
     }
   };
 
-  // Render Priority Badge
-  const renderPriorityBadge = (priority: LeadItem["priority"]) => {
+  // Priority Badge Renderer
+  const renderPriorityBadge = (priority: DisplayLeadItem["priority"]) => {
     switch (priority) {
       case "High":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#450a0a] text-[#f87171] border border-[#7f1d1d]">
-            High
+            HIGH
           </span>
         );
       case "Medium":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#451a03] text-[#fbbf24] border border-[#78350f]">
-            Medium
+            MEDIUM
           </span>
         );
       case "Low":
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#022c22] text-[#34d399] border border-[#065f46]">
-            Low
+            LOW
           </span>
         );
       default:
@@ -902,22 +719,43 @@ export default function LeadManagementPage() {
       {/* -------------------------------------------------------------------- */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Lead Management
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Lead Management
+            </h1>
+            {user?.role === "SUPER_ADMIN" && (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                Super Admin Mode
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-400 mt-0.5">
             Dashboard <span className="text-slate-600 font-medium">&gt;</span> Lead Management
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
+          {/* Refresh Button */}
+          <Tooltip content="Refresh Leads Pipeline" position="bottom">
+            <button
+              onClick={() => {
+                loadLeads();
+                loadStats();
+                toast.info("Refreshed", "Leads synchronized with backend.");
+              }}
+              className="p-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white transition-colors cursor-pointer"
+              aria-label="Refresh Leads"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-cyan-400" : ""}`} />
+            </button>
+          </Tooltip>
+
           {/* Add New Lead button */}
           <button
             onClick={() => {
-              setSelectedLeadForEdit(null);
-              setIsAddEditOpen(true);
+              router.push("/dashboard/leads/new");
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.01] active:scale-[0.99]"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             Add New Lead
@@ -927,7 +765,7 @@ export default function LeadManagementPage() {
           <div className="relative">
             <button
               onClick={() => setIsImportOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white text-xs font-medium transition-colors"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
             >
               <span>Import Leads</span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -936,13 +774,15 @@ export default function LeadManagementPage() {
 
           {/* More options menu */}
           <div className="relative">
-            <button
-              onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
-              className="p-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white transition-colors"
-              aria-label="More options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
+            <Tooltip content="Export & Options" position="bottom">
+              <button
+                onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
+                className="p-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white transition-colors cursor-pointer"
+                aria-label="More options"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+            </Tooltip>
 
             {moreOptionsOpen && (
               <div className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0b1426] border border-[#182a4a] shadow-2xl py-1.5 z-40 text-xs text-slate-300">
@@ -952,22 +792,24 @@ export default function LeadManagementPage() {
                     const csvContent =
                       "data:text/csv;charset=utf-8," +
                       [
-                        "Lead ID,Company,Contact,Phone,Email,Source,Assigned To,Status,Priority",
+                        "Company,Contact Person,Lead ID,Phone,Email,Source,Assigned To,Status,Priority,Last Follow-up,Next Follow-up",
                         ...leads.map(
                           (l) =>
-                            `"${l.leadId}","${l.companyName}","${l.contactPerson}","${l.phone}","${l.email}","${l.source}","${l.assignedTo.name}","${l.status}","${l.priority}"`
+                            `"${l.companyName}","${l.contactPerson}","${l.leadId}","${l.phone}","${l.email}","${l.source}","${l.assignedTo.name}","${l.status}","${l.priority}","${l.lastFollowUp.date}","${l.nextFollowUp}"`
                         ),
                       ].join("\n");
                     const encodedUri = encodeURI(csvContent);
                     const link = document.createElement("a");
                     link.setAttribute("href", encodedUri);
-                    link.setAttribute("download", "NextCRM_Leads_Export.csv");
+                    link.setAttribute("download", `NextCRM_Leads_${new Date().toISOString().split("T")[0]}.csv`);
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
+                    toast.success("Export Complete", "Leads exported to CSV.");
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors"
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
                 >
+                  <Download className="w-3.5 h-3.5" />
                   Export to CSV
                 </button>
                 <button
@@ -975,8 +817,9 @@ export default function LeadManagementPage() {
                     setMoreOptionsOpen(false);
                     window.print();
                   }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors"
+                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
                 >
+                  <Printer className="w-3.5 h-3.5" />
                   Print Report
                 </button>
               </div>
@@ -986,7 +829,7 @@ export default function LeadManagementPage() {
       </div>
 
       {/* -------------------------------------------------------------------- */}
-      {/* 6 Top Metric / KPI Cards */}
+      {/* 6 Top Metric / KPI Cards (Live from API) */}
       {/* -------------------------------------------------------------------- */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {/* Card 1: Total Leads */}
@@ -997,10 +840,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">Total Leads</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              1,248
+              {stats.totalLeads.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-emerald-400">↑ 18.5%</span>
+              <span className="text-[11px] font-semibold text-emerald-400">
+                ↑ {stats.totalLeads.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1014,10 +859,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">New Leads</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              246
+              {stats.newLeads.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-emerald-400">↑ 12.3%</span>
+              <span className="text-[11px] font-semibold text-emerald-400">
+                ↑ {stats.newLeads.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1031,10 +878,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">Interested Leads</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              312
+              {stats.interestedLeads.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-emerald-400">↑ 15.6%</span>
+              <span className="text-[11px] font-semibold text-emerald-400">
+                ↑ {stats.interestedLeads.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1048,10 +897,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">Won Deals</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              142
+              {stats.wonDeals.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-emerald-400">↑ 24.8%</span>
+              <span className="text-[11px] font-semibold text-emerald-400">
+                ↑ {stats.wonDeals.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1065,10 +916,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">Lost Leads</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              80
+              {stats.lostLeads.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-rose-400">↑ 6.1%</span>
+              <span className="text-[11px] font-semibold text-rose-400">
+                ↑ {stats.lostLeads.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1082,10 +935,12 @@ export default function LeadManagementPage() {
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">Not Interested</p>
             <p className="text-xl font-bold text-white tracking-tight leading-tight mt-0.5">
-              68
+              {stats.notInterestedLeads.count.toLocaleString()}
             </p>
             <div className="flex items-center gap-1 mt-0.5">
-              <span className="text-[11px] font-semibold text-rose-400">↓ 3.2%</span>
+              <span className="text-[11px] font-semibold text-rose-400">
+                ↓ {stats.notInterestedLeads.trendPercentage}%
+              </span>
               <span className="text-[10px] text-slate-500 truncate">vs last month</span>
             </div>
           </div>
@@ -1097,9 +952,9 @@ export default function LeadManagementPage() {
       {/* -------------------------------------------------------------------- */}
       <div className="w-full overflow-x-auto no-scrollbar py-1">
         <div className="flex items-stretch min-w-[920px] h-[62px] gap-[3px]">
-          {PIPELINE_STAGES.map((stage, idx) => {
+          {stats.pipelineStages.map((stage, idx) => {
             const isFirst = idx === 0;
-            const isLast = idx === PIPELINE_STAGES.length - 1;
+            const isLast = idx === stats.pipelineStages.length - 1;
             const isSelected = statusFilter === stage.id;
 
             // Compute chevron clip path
@@ -1117,6 +972,7 @@ export default function LeadManagementPage() {
                 key={stage.id}
                 onClick={() => {
                   setStatusFilter(statusFilter === stage.id ? "All Status" : stage.id);
+                  setCurrentPage(1);
                 }}
                 style={{
                   clipPath: clipPathStyle,
@@ -1124,7 +980,7 @@ export default function LeadManagementPage() {
                 }}
                 className={`flex-1 flex flex-col items-center justify-center transition-all duration-150 relative cursor-pointer px-3 ${
                   isSelected
-                    ? "ring-2 ring-white/80 brightness-110 z-10"
+                    ? "ring-2 ring-white/90 brightness-115 z-10 scale-[1.02]"
                     : "hover:brightness-110 opacity-95 hover:opacity-100"
                 }`}
                 title={`Filter by ${stage.label}`}
@@ -1150,23 +1006,46 @@ export default function LeadManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         {/* Left: Search & Dropdowns */}
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-          {/* Search box with magnifying glass inside on right */}
+          {/* Search box with magnifying glass inside on right and quick clear button */}
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <input
               type="text"
               placeholder="Search by lead ID, name, company, email, phone..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setDebouncedSearch(searchInput.trim());
+                  setCurrentPage(1);
+                }
+              }}
               className="w-full bg-[#0a1222] border border-[#162544] hover:border-[#22375e] focus:border-blue-500 focus:outline-none text-xs text-slate-200 placeholder:text-slate-500 rounded-lg pl-3 pr-8 py-2 transition-colors"
             />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            {searchInput ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedSearch("");
+                  setCurrentPage(1);
+                }}
+                className="absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors p-0.5 cursor-pointer"
+                title="Clear Search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Status Dropdown */}
           <div className="relative">
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="All Status">All Status</option>
@@ -1187,7 +1066,10 @@ export default function LeadManagementPage() {
           <div className="relative">
             <select
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
+              onChange={(e) => {
+                setPriorityFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="All Priority">All Priority</option>
@@ -1202,16 +1084,18 @@ export default function LeadManagementPage() {
           <div className="relative">
             <select
               value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="All Source">All Source</option>
-              <option value="Website">Website</option>
-              <option value="Referral">Referral</option>
-              <option value="Social Media">Social Media</option>
-              <option value="Google Ads">Google Ads</option>
-              <option value="Walk-in">Walk-in</option>
-              <option value="Exhibition">Exhibition</option>
+              {sources.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -1220,39 +1104,31 @@ export default function LeadManagementPage() {
           <div className="relative">
             <select
               value={staffFilter}
-              onChange={(e) => setStaffFilter(e.target.value)}
+              onChange={(e) => {
+                setStaffFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="All Staff">All Staff</option>
-              <option value="Rahul Sharma">Rahul Sharma</option>
-              <option value="Fatima Ali">Fatima Ali</option>
-              <option value="Jason D'Souza">Jason D'Souza</option>
-              <option value="Neha Patel">Neha Patel</option>
-              <option value="Vikram Singh">Vikram Singh</option>
-              <option value="Priya Nair">Priya Nair</option>
-              <option value="Arjun Mehta">Arjun Mehta</option>
+              {staffList.map((st) => (
+                <option key={st.id} value={st.name}>
+                  {st.name}
+                </option>
+              ))}
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
-        {/* Right: Filter & Reset Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              // Trigger active filter refresh
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/70 text-blue-400 text-xs font-semibold transition-colors"
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span>Filter</span>
-          </button>
-
+        {/* Right: Reset Filters Button */}
+        <div className="flex items-center">
           <button
             onClick={handleResetFilters}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-transparent hover:bg-[#121f38] text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0d1728] hover:bg-[#14233e] border border-[#1d3154] hover:border-[#2a4575] text-slate-300 hover:text-white text-xs font-medium transition-all cursor-pointer shadow-sm group"
+            title="Reset all filters and restore full table content"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5 text-slate-400 group-hover:rotate-180 transition-transform duration-300" />
             <span>Reset</span>
           </button>
         </div>
@@ -1261,12 +1137,18 @@ export default function LeadManagementPage() {
       {/* -------------------------------------------------------------------- */}
       {/* Leads Data Table */}
       {/* -------------------------------------------------------------------- */}
-      <div className="bg-[#080f1d] border border-[#14233c] rounded-xl overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+      <div className="bg-[#080f1d] border border-[#14233c] rounded-xl overflow-hidden shadow-2xl relative">
+        {/* Top Progress Bar when quietly re-fetching existing leads */}
+        {isLoading && leads.length > 0 && (
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-600 via-sky-400 to-blue-600 animate-pulse z-30" />
+        )}
+
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left border-separate border-spacing-0">
             <thead>
-              <tr className="bg-[#060c18] border-b border-[#14223a] text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                <th className="py-3 px-3 w-10 text-center">
+              <tr className="bg-[#060c18] border-b border-[#14223a] text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                {/* 1. Checkbox - Fixed Left */}
+                <th className="py-2.5 px-2 w-10 min-w-[40px] max-w-[40px] text-center whitespace-nowrap sticky left-0 z-30 bg-[#060c18] border-b border-[#14223a]">
                   <input
                     type="checkbox"
                     checked={
@@ -1277,79 +1159,242 @@ export default function LeadManagementPage() {
                     className="w-3.5 h-3.5 rounded border-[#1f3256] bg-[#0a1426] text-blue-600 focus:ring-0 cursor-pointer"
                   />
                 </th>
-                <th className="py-3 px-2 text-center w-8">#</th>
+
+                {/* 2. Index # - Fixed Left */}
+                <th className="py-2.5 px-2 text-center w-9 min-w-[36px] max-w-[36px] whitespace-nowrap sticky left-[40px] z-30 bg-[#060c18] border-b border-[#14223a]">
+                  #
+                </th>
+
+                {/* 3. Customer / Company - Fixed Left */}
+                <th
+                  onClick={() => handleSort("companyName")}
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[200px] w-[200px] sticky left-[76px] z-30 bg-[#060c18] border-b border-[#14223a] border-r border-[#15243f] shadow-[4px_0_12px_-2px_rgba(0,0,0,0.5)]"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>CUSTOMER / COMPANY</span>
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "companyName" ? "text-cyan-400" : "text-slate-500"}`} />
+                  </div>
+                </th>
+
+                {/* 4. Lead ID */}
                 <th
                   onClick={() => handleSort("leadId")}
-                  className="py-3 px-3 cursor-pointer hover:text-white transition-colors"
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[105px] bg-[#060c18] border-b border-[#14223a]"
                 >
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span>LEAD ID</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "leadId" ? "text-cyan-400" : "text-slate-500"}`} />
                   </div>
                 </th>
-                <th className="py-3 px-3">CUSTOMER / COMPANY</th>
-                <th className="py-3 px-3">CONTACT</th>
+
+                {/* 5. Contact */}
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[175px] bg-[#060c18] border-b border-[#14223a]">
+                  CONTACT
+                </th>
+
+                {/* 6. Source */}
                 <th
                   onClick={() => handleSort("source")}
-                  className="py-3 px-3 cursor-pointer hover:text-white transition-colors"
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[120px] bg-[#060c18] border-b border-[#14223a]"
                 >
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span>SOURCE</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "source" ? "text-cyan-400" : "text-slate-500"}`} />
                   </div>
                 </th>
+
+                {/* 7. Assigned To */}
                 <th
                   onClick={() => handleSort("assignedTo")}
-                  className="py-3 px-3 cursor-pointer hover:text-white transition-colors"
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[145px] bg-[#060c18] border-b border-[#14223a]"
                 >
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span>ASSIGNED TO</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "assignedTo" ? "text-cyan-400" : "text-slate-500"}`} />
                   </div>
                 </th>
+
+                {/* 8. Status */}
                 <th
                   onClick={() => handleSort("status")}
-                  className="py-3 px-3 cursor-pointer hover:text-white transition-colors"
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[120px] bg-[#060c18] border-b border-[#14223a]"
                 >
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span>STATUS</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "status" ? "text-cyan-400" : "text-slate-500"}`} />
                   </div>
                 </th>
+
+                {/* 9. Priority */}
                 <th
                   onClick={() => handleSort("priority")}
-                  className="py-3 px-3 cursor-pointer hover:text-white transition-colors"
+                  className="py-2.5 px-3 cursor-pointer hover:text-white transition-colors whitespace-nowrap min-w-[100px] bg-[#060c18] border-b border-[#14223a]"
                 >
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <span>PRIORITY</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                    <ArrowUpDown className={`w-3 h-3 ${sortField === "priority" ? "text-cyan-400" : "text-slate-500"}`} />
                   </div>
                 </th>
-                <th className="py-3 px-3">LAST FOLLOW-UP</th>
-                <th className="py-3 px-3">NEXT FOLLOW-UP</th>
-                <th className="py-3 px-3 text-center">
+
+                {/* 10. Last Follow-up */}
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[135px] bg-[#060c18] border-b border-[#14223a]">
+                  LAST FOLLOW-UP
+                </th>
+
+                {/* 11. Next Follow-up */}
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[125px] bg-[#060c18] border-b border-[#14223a]">
+                  NEXT FOLLOW-UP
+                </th>
+
+                {/* 12. Actions - Fixed Right */}
+                <th className="py-2.5 px-3 text-center whitespace-nowrap min-w-[155px] w-[155px] sticky right-0 z-30 bg-[#060c18] border-b border-[#14223a] border-l border-[#15243f] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">
                   <div className="flex items-center justify-center gap-1">
                     <span>ACTIONS</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
                   </div>
                 </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#101c31] text-xs">
-              {sortedLeads.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="text-center py-12 text-slate-500">
-                    No leads matching your active filters. Try adjusting your query or click{" "}
-                    <button
-                      onClick={handleResetFilters}
-                      className="text-blue-400 hover:underline font-medium"
-                    >
-                      Reset
-                    </button>
-                    .
-                  </td>
-                </tr>
+              {isLoading && leads.length === 0 ? (
+                Array.from({ length: 6 }).map((_, skIdx) => (
+                  <tr key={`sk-${skIdx}`} className="animate-pulse border-b border-[#101c31]">
+                    <td className="py-2.5 px-2 text-center sticky left-0 z-20 bg-[#060c18] border-b border-[#101c31] w-10 min-w-[40px] max-w-[40px]">
+                      <div className="w-3.5 h-3.5 bg-slate-800/80 rounded mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-2 text-center sticky left-[40px] z-20 bg-[#060c18] border-b border-[#101c31] w-9 min-w-[36px] max-w-[36px]">
+                      <div className="w-4 h-3 bg-slate-800/80 rounded mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-3 sticky left-[76px] z-20 bg-[#060c18] border-b border-[#101c31] border-r border-[#15243f] shadow-[4px_0_12px_-2px_rgba(0,0,0,0.5)] min-w-[200px] w-[200px]">
+                      <div className="w-28 h-3.5 bg-slate-800 rounded mb-1" />
+                      <div className="w-20 h-2.5 bg-slate-800/60 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-16 h-3.5 bg-slate-800/80 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-24 h-3 bg-slate-800/80 rounded mb-1" />
+                      <div className="w-28 h-2.5 bg-slate-800/60 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-16 h-4 bg-slate-800/80 rounded-full" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-20 h-4 bg-slate-800/80 rounded-full" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-16 h-4 bg-slate-800/80 rounded-full" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-12 h-4 bg-slate-800/80 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-16 h-3 bg-slate-800/80 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 border-b border-[#101c31]">
+                      <div className="w-16 h-3 bg-slate-800/80 rounded" />
+                    </td>
+                    <td className="py-2.5 px-3 text-center sticky right-0 z-20 bg-[#060c18] border-b border-[#101c31] border-l border-[#15243f] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] min-w-[155px] w-[155px]">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
+                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
+                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
+                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : sortedLeads.length === 0 ? (
+                hasActiveFilters ? (
+                  <tr>
+                    <td colSpan={12} className="py-16 px-4">
+                      <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
+                        <div className="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/25 text-sky-400 flex items-center justify-center mb-3.5 shadow-[0_0_25px_rgba(56,189,248,0.15)]">
+                          <Filter className="w-7 h-7" />
+                        </div>
+                        <h3 className="text-base font-semibold text-white tracking-tight">
+                          No Matching Leads Found
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                          We couldn&apos;t find any leads matching your active filters. Try adjusting your query or resetting all filters to see your full pipeline.
+                        </p>
+
+                        {/* Active filter badges */}
+                        <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3.5 max-w-sm">
+                          {debouncedSearch && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-300 border border-slate-700">
+                              Search: &quot;{debouncedSearch}&quot;
+                            </span>
+                          )}
+                          {statusFilter !== "All Status" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-blue-900/40 text-blue-300 border border-blue-700/50">
+                              Status: {statusFilter}
+                            </span>
+                          )}
+                          {priorityFilter !== "All Priority" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-amber-900/40 text-amber-300 border border-amber-700/50">
+                              Priority: {priorityFilter}
+                            </span>
+                          )}
+                          {sourceFilter !== "All Source" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-purple-900/40 text-purple-300 border border-purple-700/50">
+                              Source: {sourceFilter}
+                            </span>
+                          )}
+                          {staffFilter !== "All Staff" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-900/40 text-emerald-300 border border-emerald-700/50">
+                              Staff: {staffFilter}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-5 flex items-center gap-2.5">
+                          <button
+                            onClick={handleResetFilters}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/50 text-blue-300 hover:text-white text-xs font-semibold transition-all cursor-pointer shadow-md"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset All Filters</span>
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr>
+                    <td colSpan={12} className="py-20 px-4">
+                      <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
+                        <div className="w-16 h-16 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(37,99,235,0.25)]">
+                          <UserPlus className="w-8 h-8" />
+                        </div>
+                        <h3 className="text-lg font-bold text-white tracking-tight">
+                          No Leads in Pipeline Yet
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                          Your sales pipeline is currently empty. Start tracking prospective clients, set follow-ups, and convert deals by adding your first lead.
+                        </p>
+
+                        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                          <button
+                            onClick={() => router.push("/dashboard/leads/new")}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.02] cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>Add Your First Lead</span>
+                          </button>
+
+                          <button
+                            onClick={() => setIsImportOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c1628] hover:bg-[#121f38] border border-[#1b2b48] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Import CSV</span>
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )
               ) : (
                 sortedLeads.map((lead, index) => {
                   const isChecked = selectedIds.includes(lead.id);
@@ -1357,12 +1402,18 @@ export default function LeadManagementPage() {
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-[#0c1628] transition-colors ${
-                        isChecked ? "bg-blue-900/10" : ""
+                      className={`group hover:bg-[#0c1628] transition-colors ${
+                        isChecked ? "bg-blue-900/10" : "bg-[#081020]"
                       }`}
                     >
-                      {/* Checkbox */}
-                      <td className="py-3 px-3 text-center">
+                      {/* 1. Checkbox - Fixed Left */}
+                      <td
+                        className={`py-2.5 px-2 text-center whitespace-nowrap sticky left-0 z-20 w-10 min-w-[40px] max-w-[40px] border-b border-[#101c31] transition-colors ${
+                          isChecked
+                            ? "bg-[#0d1b33]"
+                            : "bg-[#081020] group-hover:bg-[#0c1628]"
+                        }`}
+                      >
                         <input
                           type="checkbox"
                           checked={isChecked}
@@ -1371,35 +1422,59 @@ export default function LeadManagementPage() {
                         />
                       </td>
 
-                      {/* Row # */}
-                      <td className="py-3 px-2 text-center text-slate-400 text-xs">
-                        {index + 1}
+                      {/* 2. Row # - Fixed Left */}
+                      <td
+                        className={`py-2.5 px-2 text-center text-slate-400 text-xs whitespace-nowrap sticky left-[40px] z-20 w-9 min-w-[36px] max-w-[36px] border-b border-[#101c31] transition-colors ${
+                          isChecked
+                            ? "bg-[#0d1b33]"
+                            : "bg-[#081020] group-hover:bg-[#0c1628]"
+                        }`}
+                      >
+                        {(currentPage - 1) * pageSize + index + 1}
                       </td>
 
-                      {/* Lead ID */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <button
-                          onClick={() => handleOpenDetail(lead)}
-                          className="text-sky-400 hover:text-sky-300 hover:underline font-medium font-mono text-xs"
-                        >
-                          {lead.leadId}
-                        </button>
-                      </td>
-
-                      {/* Customer / Company */}
-                      <td className="py-3 px-3">
+                      {/* 3. Customer / Company - Fixed Left */}
+                      <td
+                        className={`py-2.5 px-3 whitespace-nowrap sticky left-[76px] z-20 min-w-[200px] w-[200px] border-b border-[#101c31] border-r border-[#15243f] shadow-[4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors ${
+                          isChecked
+                            ? "bg-[#0d1b33]"
+                            : "bg-[#081020] group-hover:bg-[#0c1628]"
+                        }`}
+                      >
                         <div className="flex flex-col">
-                          <span className="font-semibold text-white text-xs leading-tight">
-                            {lead.companyName}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-white text-xs leading-tight">
+                              {lead.companyName}
+                            </span>
+                            {isImportedLead(lead) && (
+                              <Tooltip content="Imported Lead (Spreadsheet / CSV / Excel)" position="top">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/35 shrink-0 shadow-xs">
+                                  <FileSpreadsheet className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                                  <span>Imported</span>
+                                </span>
+                              </Tooltip>
+                            )}
+                          </div>
                           <span className="text-[11px] text-slate-400 mt-0.5 leading-tight">
                             {lead.contactPerson}
                           </span>
                         </div>
                       </td>
 
-                      {/* Contact */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* --- Sliding Middle Columns --- */}
+
+                      {/* 4. Lead ID */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
+                        <Link
+                          href={`/dashboard/leads/${lead.id}`}
+                          className="text-sky-400 hover:text-sky-300 hover:underline font-semibold font-mono text-xs cursor-pointer"
+                        >
+                          {lead.leadId}
+                        </Link>
+                      </td>
+
+                      {/* 5. Contact */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         <div className="flex flex-col">
                           <span className="text-slate-300 text-xs flex items-center gap-1.5 leading-tight">
                             <Phone className="w-3 h-3 text-slate-500 shrink-0" />
@@ -1412,13 +1487,13 @@ export default function LeadManagementPage() {
                         </div>
                       </td>
 
-                      {/* Source */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* 6. Source */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         {renderSourceBadge(lead.source)}
                       </td>
 
-                      {/* Assigned To */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* 7. Assigned To */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         <div className="flex items-center gap-2">
                           {lead.assignedTo.avatar ? (
                             <img
@@ -1440,18 +1515,18 @@ export default function LeadManagementPage() {
                         </div>
                       </td>
 
-                      {/* Status */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* 8. Status */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         {renderStatusBadge(lead.status)}
                       </td>
 
-                      {/* Priority */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* 9. Priority */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         {renderPriorityBadge(lead.priority)}
                       </td>
 
-                      {/* Last Follow-up */}
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      {/* 10. Last Follow-up */}
+                      <td className="py-2.5 px-3 whitespace-nowrap border-b border-[#101c31]">
                         <div className="flex flex-col">
                           <span className="text-xs text-slate-200 leading-tight">
                             {lead.lastFollowUp.date}
@@ -1462,76 +1537,77 @@ export default function LeadManagementPage() {
                         </div>
                       </td>
 
-                      {/* Next Follow-up */}
-                      <td className="py-3 px-3 whitespace-nowrap text-xs text-slate-200">
+                      {/* 11. Next Follow-up */}
+                      <td className="py-2.5 px-3 whitespace-nowrap text-xs text-slate-200 border-b border-[#101c31]">
                         {lead.nextFollowUp}
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      {/* 12. Actions - Fixed Right */}
+                      <td
+                        className={`py-2.5 px-3 text-center whitespace-nowrap sticky right-0 z-20 min-w-[155px] w-[155px] border-b border-[#101c31] border-l border-[#15243f] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors ${
+                          isChecked
+                            ? "bg-[#0d1b33]"
+                            : "bg-[#081020] group-hover:bg-[#0c1628]"
+                        }`}
+                      >
+                        <div className="inline-flex items-center justify-center gap-1.5">
                           {/* View Button */}
-                          <button
-                            onClick={() => handleOpenDetail(lead)}
-                            className="p-1 rounded border border-[#1b2b48] bg-[#0c1527] text-sky-400 hover:text-white hover:bg-sky-500/20 hover:border-sky-500 transition-colors"
-                            title="View Lead Details"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
+                          <Tooltip content="View Details" position="top">
+                            <Link
+                              href={`/dashboard/leads/${lead.id}`}
+                              className="p-1.5 rounded-lg border border-[#1b2b48] bg-[#0c1527] text-sky-400 hover:text-white hover:bg-sky-500/20 hover:border-sky-500/60 transition-all inline-flex items-center justify-center cursor-pointer shadow-sm group"
+                              aria-label="View Lead Details"
+                            >
+                              <Eye className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
+                            </Link>
+                          </Tooltip>
 
                           {/* Edit Button */}
-                          <button
-                            onClick={() => handleOpenEdit(lead)}
-                            className="p-1 rounded border border-[#1b2b48] bg-[#0c1527] text-sky-400 hover:text-white hover:bg-blue-500/20 hover:border-blue-500 transition-colors"
-                            title="Edit Lead"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Action Menu Button */}
-                          <div className="relative">
+                          <Tooltip content="Edit Lead" position="top">
                             <button
-                              onClick={() =>
-                                setActiveMenuId(activeMenuId === lead.id ? null : lead.id)
-                              }
-                              className="p-1 rounded border border-[#1b2b48] bg-[#0c1527] text-slate-400 hover:text-white hover:bg-slate-700/40 transition-colors"
-                              title="More Options"
+                              onClick={() => handleOpenEdit(lead)}
+                              className="p-1.5 rounded-lg border border-[#1b2b48] bg-[#0c1527] text-blue-400 hover:text-white hover:bg-blue-500/20 hover:border-blue-500/60 transition-all inline-flex items-center justify-center cursor-pointer shadow-sm group"
+                              aria-label="Edit Lead"
                             >
-                              <MoreVertical className="w-3.5 h-3.5" />
+                              <Edit className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
                             </button>
+                          </Tooltip>
 
-                            {activeMenuId === lead.id && (
-                              <div className="absolute right-0 top-full mt-1 w-36 rounded-lg bg-[#0b1426] border border-[#182a4a] shadow-2xl py-1 z-30 text-xs text-slate-300">
-                                <button
-                                  onClick={() => {
-                                    setActiveMenuId(null);
-                                    handleOpenConvert(lead);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-[#13233f] text-emerald-400 transition-colors flex items-center gap-1.5"
-                                >
-                                  <UserCheck className="w-3 h-3" />
-                                  Convert to Client
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setActiveMenuId(null);
-                                    handleOpenEdit(lead);
-                                  }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-1.5"
-                                >
-                                  <Edit className="w-3 h-3" />
-                                  Edit Info
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteLead(lead.id)}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-[#13233f] text-rose-400 transition-colors flex items-center gap-1.5"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          {/* Convert to Client Button */}
+                          {lead.rawDto?.conversionStatus === "CONVERTED" ||
+                          lead.rawDto?.status === "CLIENT" ||
+                          Boolean(lead.rawDto?.client) ? (
+                            <Tooltip content="Already Converted to Client" position="top">
+                              <button
+                                disabled
+                                className="p-1.5 rounded-lg border border-[#142035] bg-[#0a1220] text-slate-600 cursor-not-allowed opacity-50 inline-flex items-center justify-center"
+                                aria-label="Already Converted to Client"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                              </button>
+                            </Tooltip>
+                          ) : (
+                            <Tooltip content="Convert to Client" position="top" variant="success">
+                              <button
+                                onClick={() => handleOpenConvert(lead)}
+                                className="p-1.5 rounded-lg border border-[#1b2b48] bg-[#0c1527] text-emerald-400 hover:text-white hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-all inline-flex items-center justify-center cursor-pointer shadow-sm group"
+                                aria-label="Convert to Client"
+                              >
+                                <UserCheck className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
+                              </button>
+                            </Tooltip>
+                          )}
+
+                          {/* Delete Button */}
+                          <Tooltip content="Delete Lead" position="top" variant="danger">
+                            <button
+                              onClick={() => handleDeleteLead(lead.id)}
+                              className="p-1.5 rounded-lg border border-[#1b2b48] bg-[#0c1527] text-rose-400 hover:text-white hover:bg-rose-500/20 hover:border-rose-500/60 transition-all inline-flex items-center justify-center cursor-pointer shadow-sm group"
+                              aria-label="Delete Lead"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
+                            </button>
+                          </Tooltip>
                         </div>
                       </td>
                     </tr>
@@ -1548,25 +1624,27 @@ export default function LeadManagementPage() {
       {/* -------------------------------------------------------------------- */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
         <p className="text-xs text-slate-400 font-normal">
-          Showing 1 to {Math.min(leads.length, 10)} of 1,248 entries
+          Showing {leads.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{" "}
+          {Math.min(currentPage * pageSize, totalCount)} of {totalCount.toLocaleString()} entries
         </p>
 
         <div className="flex items-center gap-1.5">
           {/* Previous Page Button */}
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[#121f38] transition-colors"
+            disabled={currentPage <= 1}
+            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[#121f38] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             title="Previous Page"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
           {/* Page Numbers */}
-          {[1, 2, 3, 4, 5].map((pageNum) => (
+          {Array.from({ length: Math.min(5, totalPages) }, (_, i) => i + 1).map((pageNum) => (
             <button
               key={pageNum}
               onClick={() => setCurrentPage(pageNum)}
-              className={`w-7 h-7 rounded text-xs flex items-center justify-center transition-colors ${
+              className={`w-7 h-7 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
                 currentPage === pageNum
                   ? "bg-blue-600 text-white font-semibold shadow-md"
                   : "text-slate-400 hover:text-white hover:bg-[#121f38]"
@@ -1575,22 +1653,27 @@ export default function LeadManagementPage() {
               {pageNum}
             </button>
           ))}
-          <span className="text-slate-500 text-xs px-0.5">...</span>
-          <button
-            onClick={() => setCurrentPage(125)}
-            className={`w-7 h-7 rounded text-xs flex items-center justify-center transition-colors ${
-              currentPage === 125
-                ? "bg-blue-600 text-white font-semibold shadow-md"
-                : "text-slate-400 hover:text-white hover:bg-[#121f38]"
-            }`}
-          >
-            125
-          </button>
+          {totalPages > 5 && (
+            <>
+              <span className="text-slate-500 text-xs px-0.5">...</span>
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                className={`w-7 h-7 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
+                  currentPage === totalPages
+                    ? "bg-blue-600 text-white font-semibold shadow-md"
+                    : "text-slate-400 hover:text-white hover:bg-[#121f38]"
+                }`}
+              >
+                {totalPages}
+              </button>
+            </>
+          )}
 
           {/* Next Page Button */}
           <button
-            onClick={() => setCurrentPage((p) => p + 1)}
-            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[#121f38] transition-colors ml-0.5"
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage >= totalPages}
+            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[#121f38] disabled:opacity-40 disabled:pointer-events-none transition-colors ml-0.5 cursor-pointer"
             title="Next Page"
           >
             <ChevronRight className="w-4 h-4" />
@@ -1600,7 +1683,10 @@ export default function LeadManagementPage() {
           <div className="relative ml-2">
             <select
               value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
               className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded px-2.5 py-1 pr-6 focus:outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value={10}>10 / page</option>
@@ -1621,23 +1707,9 @@ export default function LeadManagementPage() {
         onClose={() => setIsAddEditOpen(false)}
         onSubmit={handleSaveLead}
         initialData={selectedLeadForEdit}
+        staffList={staffList}
       />
 
-      <LeadDetailModal
-        isOpen={isDetailOpen}
-        onClose={() => setIsDetailOpen(false)}
-        lead={selectedLeadForDetail}
-        onEdit={(dto) => {
-          setIsDetailOpen(false);
-          setSelectedLeadForEdit(dto);
-          setIsAddEditOpen(true);
-        }}
-        onConvert={(dto) => {
-          setIsDetailOpen(false);
-          setSelectedLeadForConvert(dto);
-          setIsConvertOpen(true);
-        }}
-      />
 
       <ConvertLeadModal
         isOpen={isConvertOpen}
@@ -1645,20 +1717,18 @@ export default function LeadManagementPage() {
         lead={selectedLeadForConvert}
         onConvert={async (leadId, payload) => {
           try {
-            await apiClient(`/leads/${leadId}/convert`, {
-              method: "POST",
-              body: payload,
-            });
-            alert("Lead successfully converted to registered Client!");
-          } catch {
-            alert("Lead marked converted in workspace!");
+            await convertLead(leadId, payload);
+            toast.success(
+              "Lead Converted to Client",
+              `"${selectedLeadForConvert?.companyName || "Lead"}" is now registered in the Client Directory.`
+            );
+            setIsConvertOpen(false);
+            loadLeads();
+            loadStats();
+          } catch (err: any) {
+            toast.error("Conversion Failed", err.message || "Could not convert lead to client");
+            throw err;
           }
-          setLeads((prev) =>
-            prev.map((l) =>
-              l.id === leadId ? { ...l, status: "Won" } : l
-            )
-          );
-          setIsConvertOpen(false);
         }}
       />
 
@@ -1666,7 +1736,9 @@ export default function LeadManagementPage() {
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
         onImportComplete={(count) => {
-          alert(`Successfully imported ${count} leads!`);
+          toast.success("Import Successful", `Imported ${count} leads.`);
+          loadLeads();
+          loadStats();
         }}
       />
     </div>

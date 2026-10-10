@@ -68,7 +68,10 @@ export async function apiClient<T>(
     }
   }
 
-  const token = useAuthStore.getState().accessToken;
+  let token = useAuthStore.getState().accessToken;
+  if (!token && typeof window !== "undefined") {
+    token = localStorage.getItem("crm_access_token");
+  }
   if (requiresAuth && token) {
     headers["Authorization"] = `Bearer ${token}`;
   }

@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { seedUsers } from "./users.seed";
 import { seedServices } from "./services.seed";
 import { seedCommissionSlabs } from "./commissions.seed";
+import { seedLeads } from "./leads.seed";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -21,6 +22,7 @@ async function main() {
   const slabMap = await seedCommissionSlabs(prisma);
   const { superAdmin, admin, staff } = await seedUsers(prisma);
   const { professionalPackage } = await seedServices(prisma);
+  await seedLeads(prisma);
 
   // Auto-assign Slab 1 to sales staff and create current month progress snapshot
   if (slabMap[1]) {

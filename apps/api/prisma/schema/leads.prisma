@@ -20,6 +20,7 @@ model Lead {
   additionalNotes        String?
   value                  Decimal?         @db.Decimal(14, 2)
   status                 LeadStatus       @default(NEW)
+  priority               String?          @default("MEDIUM")
   sourceId               String?
   assignedStaffId        String?
   createdById            String

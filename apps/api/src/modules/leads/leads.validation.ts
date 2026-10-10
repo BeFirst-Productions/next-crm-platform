@@ -5,14 +5,18 @@ const LEAD_STATUSES = [
   "NEW",
   "CONTACTED",
   "QUALIFIED",
+  "INTERESTED",
+  "FOLLOW_UP",
   "PROPOSAL_SENT",
   "NEGOTIATION",
   "APPROVED",
   "CONTRACT_SIGNED",
   "CLIENT",
+  "WON",
   "ACTIVE_PROJECT",
   "COMPLETED",
   "LOST",
+  "NOT_INTERESTED",
 ] as const;
 
 const CONVERSION_STATUSES = ["PENDING", "CONVERTED", "REJECTED", "ON_HOLD"] as const;
@@ -54,7 +58,8 @@ export const createLeadSchema = z.object({
     servicesRequired: z.string().optional(),
     recommendedPackageId: z.string().uuid().optional().or(z.literal("")),
     value: z.coerce.number().nonnegative().optional(),
-    status: z.enum(LEAD_STATUSES).optional(),
+    status: z.enum(LEAD_STATUSES).or(z.string()).optional(),
+    priority: z.string().optional(),
     conversionStatus: z.enum(CONVERSION_STATUSES).optional(),
     firstContactDate: z.coerce.date().optional(),
     contactMethod: z.enum(CONTACT_METHODS).optional(),
@@ -68,9 +73,9 @@ export const createLeadSchema = z.object({
     projectDescription: z.string().optional(),
     expectedDeliveryDate: z.coerce.date().optional(),
 
-    sourceId: z.string().uuid().optional().or(z.literal("")),
-    researchExecutiveId: z.string().uuid().optional().or(z.literal("")),
-    assignedStaffId: z.string().uuid().optional().or(z.literal("")),
+    sourceId: z.string().optional().or(z.literal("")),
+    researchExecutiveId: z.string().optional().or(z.literal("")),
+    assignedStaffId: z.string().optional().or(z.literal("")),
   }),
 });
 
@@ -90,10 +95,14 @@ export const convertLeadSchema = z.object({
 
 export const listLeadsSchema = z.object({
   query: paginationSchema.extend({
-    status: z.enum(LEAD_STATUSES).optional(),
-    conversionStatus: z.enum(CONVERSION_STATUSES).optional(),
-    assignedStaffId: z.string().uuid().optional(),
-    researchExecutiveId: z.string().uuid().optional(),
+    status: z.string().optional(),
+    priority: z.string().optional(),
+    sourceId: z.string().optional(),
+    source: z.string().optional(),
+    conversionStatus: z.string().optional(),
+    assignedStaffId: z.string().optional(),
+    staff: z.string().optional(),
+    researchExecutiveId: z.string().optional(),
     industry: z.string().optional(),
     search: z.string().optional(),
   }),

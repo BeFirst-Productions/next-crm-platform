@@ -107,7 +107,9 @@ export async function uploadCategoryTemplate(id: string, file: File): Promise<Se
   const formData = new FormData();
   formData.append("templatePdf", file);
 
-  const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  const token = typeof window !== "undefined"
+    ? localStorage.getItem("crm_access_token") || localStorage.getItem("accessToken")
+    : null;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const response = await fetch(`${baseUrl}/service-categories/${id}/template`, {

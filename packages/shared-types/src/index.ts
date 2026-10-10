@@ -203,14 +203,18 @@ export const LEAD_STATUSES = [
   "NEW",
   "CONTACTED",
   "QUALIFIED",
+  "INTERESTED",
+  "FOLLOW_UP",
   "PROPOSAL_SENT",
   "NEGOTIATION",
   "APPROVED",
   "CONTRACT_SIGNED",
   "CLIENT",
+  "WON",
   "ACTIVE_PROJECT",
   "COMPLETED",
   "LOST",
+  "NOT_INTERESTED",
 ] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
@@ -261,12 +265,15 @@ export interface LeadDto {
   recommendedPackage?: { id: string; name: string; price: number | string } | null;
   value?: number | string | null;
   status: LeadStatus;
+  priority?: string | null;
   conversionStatus: ConversionStatus;
   firstContactDate?: string | null;
   contactMethod?: ContactMethod | null;
   response?: string | null;
   followUpDate?: string | null;
   meetingDate?: string | null;
+  expectedDeliveryDate?: string | null;
+  projectDescription?: string | null;
   proposalSent?: boolean;
   proposalValue?: number | string | null;
   remarks?: string | null;
@@ -321,12 +328,15 @@ export interface CreateLeadPayload {
   recommendedPackageId?: string;
   value?: number;
   status?: LeadStatus;
+  priority?: string;
   conversionStatus?: ConversionStatus;
   firstContactDate?: string;
   contactMethod?: ContactMethod;
   response?: string;
   followUpDate?: string;
   meetingDate?: string;
+  expectedDeliveryDate?: string;
+  projectDescription?: string;
   proposalSent?: boolean;
   proposalValue?: number;
   remarks?: string;
@@ -338,6 +348,51 @@ export interface CreateLeadPayload {
 }
 
 export type UpdateLeadPayload = Partial<CreateLeadPayload>;
+
+export interface ImportLeadItem extends CreateLeadPayload {
+  sourceName?: string;
+  assignedStaffName?: string;
+  assignedStaffEmail?: string;
+}
+
+export interface ImportLeadsPayload {
+  leads: ImportLeadItem[];
+  mode?: "update_existing" | "skip_existing";
+}
+
+export interface ImportLeadsResultDto {
+  totalReceived: number;
+  createdCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  errors: Array<{ row: number; identifier?: string; message: string }>;
+  createdLeads: LeadDto[];
+}
+
+export interface PipelineStageDto {
+  id: string;
+  label: string;
+  count: number;
+  pct: string;
+  bgColor: string;
+  hoverColor?: string;
+}
+
+export interface LeadKpiCardDto {
+  count: number;
+  trendPercentage: number;
+  trendDirection: "up" | "down";
+}
+
+export interface LeadStatsDto {
+  totalLeads: LeadKpiCardDto;
+  newLeads: LeadKpiCardDto;
+  interestedLeads: LeadKpiCardDto;
+  wonDeals: LeadKpiCardDto;
+  lostLeads: LeadKpiCardDto;
+  notInterestedLeads: LeadKpiCardDto;
+  pipelineStages: PipelineStageDto[];
+}
 
 export interface ConvertLeadToClientPayload {
   billingAddress?: string;

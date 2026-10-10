@@ -4,6 +4,7 @@ import * as React from "react";
 import { X, Building2, UserCheck, Globe, Instagram, Share2, DollarSign } from "lucide-react";
 import type { LeadDto, CreateLeadPayload, LeadStatus, ContactMethod } from "@next-digital-crm/shared-types";
 import { Button } from "@/components/ui/Button";
+import { DatePicker } from "@/components/ui/DatePicker";
 
 interface LeadFormModalProps {
   isOpen: boolean;
@@ -53,6 +54,7 @@ export function LeadFormModal({ isOpen, onClose, onSubmit, initialData, staffLis
         recommendedPackageId: initialData.recommendedPackageId || "",
         value: initialData.value ? Number(initialData.value) : undefined,
         status: initialData.status || "NEW",
+        priority: initialData.priority || "MEDIUM",
         conversionStatus: initialData.conversionStatus || "PENDING",
         firstContactDate: initialData.firstContactDate ? initialData.firstContactDate.split("T")[0] : "",
         contactMethod: initialData.contactMethod || "CALL",
@@ -69,6 +71,7 @@ export function LeadFormModal({ isOpen, onClose, onSubmit, initialData, staffLis
     } else {
       setFormData({
         status: "NEW",
+        priority: "MEDIUM",
         conversionStatus: "PENDING",
         contactMethod: "CALL",
         decisionMakerAvailable: false,
@@ -422,12 +425,11 @@ export function LeadFormModal({ isOpen, onClose, onSubmit, initialData, staffLis
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-surface-300 mb-1">Last Post Date</label>
-                    <input
-                      type="date"
+                    <DatePicker
+                      label="Last Post Date"
                       value={formData.instagramLastPostDate || ""}
-                      onChange={(e) => handleChange("instagramLastPostDate", e.target.value)}
-                      className="w-full bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-100 focus:outline-none focus:border-brand-500"
+                      onChange={(val) => handleChange("instagramLastPostDate", val)}
+                      placeholder="YYYY-MM-DD"
                     />
                   </div>
 
@@ -549,24 +551,40 @@ export function LeadFormModal({ isOpen, onClose, onSubmit, initialData, staffLis
                   onChange={(e) => handleChange("status", e.target.value as LeadStatus)}
                   className="w-full bg-surface-950 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-100 focus:outline-none focus:border-brand-500"
                 >
-                  <option value="NEW">New Prospect</option>
-                  <option value="CONTACTED">Contacted / Approached</option>
-                  <option value="QUALIFIED">Qualified Lead</option>
+                  <option value="NEW">New</option>
+                  <option value="CONTACTED">Contacted</option>
+                  <option value="INTERESTED">Interested</option>
+                  <option value="QUALIFIED">Qualified</option>
+                  <option value="FOLLOW_UP">Follow-up</option>
                   <option value="PROPOSAL_SENT">Proposal Sent</option>
-                  <option value="NEGOTIATION">Under Negotiation</option>
+                  <option value="NEGOTIATION">Negotiation</option>
+                  <option value="WON">Won</option>
                   <option value="APPROVED">Approved / Deal Won</option>
-                  <option value="CLIENT font-bold">Client Converted</option>
-                  <option value="LOST">Lost / Uninterested</option>
+                  <option value="CLIENT">Client Converted</option>
+                  <option value="LOST">Lost</option>
+                  <option value="NOT_INTERESTED">Not Interested</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-surface-300 mb-1">First Contact Date</label>
-                <input
-                  type="date"
-                  value={formData.firstContactDate || ""}
-                  onChange={(e) => handleChange("firstContactDate", e.target.value)}
+                <label className="block text-xs font-medium text-surface-300 mb-1">Lead Priority</label>
+                <select
+                  value={formData.priority || "MEDIUM"}
+                  onChange={(e) => handleChange("priority" as any, e.target.value)}
                   className="w-full bg-surface-950 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-100 focus:outline-none focus:border-brand-500"
+                >
+                  <option value="HIGH">High Priority (Red)</option>
+                  <option value="MEDIUM">Medium Priority (Amber)</option>
+                  <option value="LOW">Low Priority (Green)</option>
+                </select>
+              </div>
+
+              <div>
+                <DatePicker
+                  label="First Contact Date"
+                  value={formData.firstContactDate || ""}
+                  onChange={(val) => handleChange("firstContactDate", val)}
+                  placeholder="YYYY-MM-DD"
                 />
               </div>
 
@@ -586,22 +604,20 @@ export function LeadFormModal({ isOpen, onClose, onSubmit, initialData, staffLis
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-surface-300 mb-1">Follow-up Date</label>
-                <input
-                  type="date"
+                <DatePicker
+                  label="Follow-up Date"
                   value={formData.followUpDate || ""}
-                  onChange={(e) => handleChange("followUpDate", e.target.value)}
-                  className="w-full bg-surface-950 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-100 focus:outline-none focus:border-brand-500"
+                  onChange={(val) => handleChange("followUpDate", val)}
+                  placeholder="YYYY-MM-DD"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-surface-300 mb-1">Scheduled Meeting Date</label>
-                <input
-                  type="date"
+                <DatePicker
+                  label="Scheduled Meeting Date"
                   value={formData.meetingDate || ""}
-                  onChange={(e) => handleChange("meetingDate", e.target.value)}
-                  className="w-full bg-surface-950 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-100 focus:outline-none focus:border-brand-500"
+                  onChange={(val) => handleChange("meetingDate", val)}
+                  placeholder="YYYY-MM-DD"
                 />
               </div>
 
