@@ -9,3 +9,5 @@ coverage/
 prisma/dev.db
 apps/api/logs/
 .turbo/
+.next/
+*.tsbuildinfo
