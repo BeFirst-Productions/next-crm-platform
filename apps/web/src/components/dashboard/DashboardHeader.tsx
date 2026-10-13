@@ -6,13 +6,16 @@ import {
   Menu,
   Search,
   Calendar,
-  Bell,
   Moon,
+  Sun,
   ChevronDown,
   LogOut,
   Settings,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationBellDropdown } from "./NotificationBellDropdown";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useTheme } from "@/components/providers/ThemeProvider";
 
 interface DashboardHeaderProps {
   onToggleSidebar?: () => void;
@@ -20,6 +23,7 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ onToggleSidebar }: DashboardHeaderProps) {
   const { user, logout, isLoading } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [userDropdownOpen, setUserDropdownOpen] = React.useState(false);
   const [dateRange] = React.useState("01 May 2026 - 31 May 2026");
 
@@ -48,13 +52,15 @@ export function DashboardHeader({ onToggleSidebar }: DashboardHeaderProps) {
       {/* Left: Hamburger Menu & System Title */}
       {/* -------------------------------------------------------------------- */}
       <div className="flex items-center gap-3 shrink-0">
-        <button
-          onClick={onToggleSidebar}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#121f38] transition-colors"
-          aria-label="Toggle navigation"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+        <Tooltip content="Toggle Navigation Sidebar" position="bottom">
+          <button
+            onClick={onToggleSidebar}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#121f38] transition-colors cursor-pointer"
+            aria-label="Toggle navigation"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        </Tooltip>
 
         <h1 className="text-xs sm:text-sm font-semibold text-slate-100 tracking-normal hidden sm:block">
           Sales & Client Management Software
@@ -93,25 +99,32 @@ export function DashboardHeader({ onToggleSidebar }: DashboardHeaderProps) {
           </div>
         )}
 
-        {/* Notifications badge ('3' for sales staff, '12' for super admin) */}
-        <button
-          className="relative p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-[#121f38] transition-colors"
-          aria-label="View notifications"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[9.5px] font-bold text-white flex items-center justify-center shadow-md">
-            {isSalesStaff ? "3" : "12"}
-          </span>
-        </button>
+        {/* Real-Time Notification Bell & Dropdown */}
+        <NotificationBellDropdown />
 
-        {/* Moon / Theme Toggle (for super admin) */}
+        {/* Theme Toggle (Dark / Light) */}
         {!isSalesStaff && (
-          <button
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-[#121f38] transition-colors"
-            aria-label="Toggle theme"
+          <Tooltip
+            content={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
+            position="bottom"
           >
-            <Moon className="w-4 h-4" />
-          </button>
+            <button
+              suppressHydrationWarning
+              onClick={toggleTheme}
+              className={`p-2 rounded-xl transition-all cursor-pointer ${
+                theme === "dark"
+                  ? "text-slate-400 hover:text-amber-300 hover:bg-[#121f38]"
+                  : "text-amber-500 hover:text-amber-600 hover:bg-slate-200/80"
+              }`}
+              aria-label={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
+            >
+              {theme === "dark" ? (
+                <Moon className="w-4 h-4 transition-transform hover:scale-110" />
+              ) : (
+                <Sun className="w-4 h-4 transition-transform hover:rotate-45 hover:scale-110 text-amber-500" />
+              )}
+            </button>
+          </Tooltip>
         )}
 
         {/* User Profile Pill & Dropdown */}

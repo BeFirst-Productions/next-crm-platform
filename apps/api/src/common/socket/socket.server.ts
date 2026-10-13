@@ -29,7 +29,12 @@ export function initSocketServer(httpServer: HTTPServer): SocketIOServer {
       const decoded = verifyAccessToken(token);
       socket.data.user = decoded;
       return next();
-    } catch (err) {
+    } catch (err: unknown) {
+      const error = err as Error;
+      if (error?.name === "TokenExpiredError") {
+        logger.debug("Socket connection rejected: access token expired (client will refresh)");
+        return next(new Error("TOKEN_EXPIRED"));
+      }
       logger.warn({ err }, "Socket connection unauthorized");
       return next(new Error("Unauthorized socket handshake"));
     }

@@ -9,6 +9,10 @@ import {
 import { connectDatabase, disconnectDatabase } from "@/lib/prisma";
 import { initSocketServer } from "@/common/socket/socket.server";
 import { registerNotificationListeners } from "@/modules/notifications/notifications.listener";
+import {
+  initNotificationCleanupScheduler,
+  stopNotificationCleanupScheduler,
+} from "@/modules/notifications/notifications.cron";
 
 async function bootstrap() {
   const startTime = performance.now();
@@ -18,6 +22,9 @@ async function bootstrap() {
 
   // 2. Register domain event listeners for real-time notifications
   registerNotificationListeners();
+
+  // 3. Initialize annual automated retention scheduler (keeps latest 6 months, clears on New Year)
+  initNotificationCleanupScheduler();
 
   // 3. Instantiate and mount Express application
   const app = createApp();
@@ -82,6 +89,7 @@ async function bootstrap() {
       }
 
       try {
+        stopNotificationCleanupScheduler();
         await disconnectDatabase();
         printShutdownMessage(signal, "db_closed");
       } catch (dbErr) {

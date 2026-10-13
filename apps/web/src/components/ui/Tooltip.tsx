@@ -26,7 +26,7 @@ export interface TooltipProps {
   className?: string;
   /** Custom class for the trigger wrapper */
   wrapperClassName?: string;
-  /** Optional keyboard shortcut hint (e.g. "⌘K", "Ctrl+E") */
+  /** Optional keyboard shortcut hint (e.g. "⌘K", "Ctrl+E", "Esc") */
   shortcut?: string;
 }
 
@@ -35,15 +35,16 @@ export function Tooltip({
   children,
   position = "top",
   variant = "default",
-  delay = 70,
+  delay = 75,
   offset = 7,
   disabled = false,
   className,
   wrapperClassName,
   shortcut,
 }: TooltipProps) {
-  const [isVisible, setIsVisible] = React.useState(false);
-  const [isPositioned, setIsPositioned] = React.useState(false);
+  // isRendered mounts/unmounts DOM portal; isOpen toggles CSS active state
+  const [isRendered, setIsRendered] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(false);
   const [coords, setCoords] = React.useState<{
     top: number;
     left: number;
@@ -59,12 +60,14 @@ export function Tooltip({
 
   const triggerRef = React.useRef<HTMLSpanElement>(null);
   const tooltipRef = React.useRef<HTMLDivElement>(null);
-  const timerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const enterTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const exitTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   React.useEffect(() => {
     setMounted(true);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
   }, []);
 
@@ -112,7 +115,7 @@ export function Tooltip({
       left = triggerRect.right + offset;
     }
 
-    // Horizontal clamping within viewport
+    // Horizontal clamping within viewport bounds
     const padding = 8;
     const clampedLeft = Math.max(
       padding,
@@ -131,30 +134,25 @@ export function Tooltip({
     };
   }, [position, offset]);
 
-  // Safe layout effect for SSR environments
-  const useIsomorphicLayoutEffect =
-    typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
-
-  // Position calculation upon visibility change
-  useIsomorphicLayoutEffect(() => {
-    if (isVisible) {
+  // Update coordinates accurately when rendered
+  React.useEffect(() => {
+    if (isRendered) {
       const computed = calculateCoordinates();
       if (computed) {
         setCoords(computed);
       }
-      setIsPositioned(true);
-    } else {
-      setIsPositioned(false);
     }
-  }, [isVisible, calculateCoordinates]);
+  }, [isRendered, calculateCoordinates]);
 
-  // Dismiss on page scroll or window resize
+  // Dismiss immediately on page scroll or window resize
   React.useEffect(() => {
-    if (!isVisible) return;
+    if (!isRendered) return;
 
     const handleDismiss = () => {
-      setIsVisible(false);
-      setIsPositioned(false);
+      if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+      setIsOpen(false);
+      setIsRendered(false);
     };
 
     window.addEventListener("scroll", handleDismiss, true);
@@ -163,42 +161,53 @@ export function Tooltip({
       window.removeEventListener("scroll", handleDismiss, true);
       window.removeEventListener("resize", handleDismiss);
     };
-  }, [isVisible]);
+  }, [isRendered]);
 
   const handleMouseEnter = () => {
     if (disabled || !content) return;
-    if (timerRef.current) clearTimeout(timerRef.current);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
 
-    // Pre-calculate coordinates immediately on hover so it never starts at (0, 0)
     const initialCoords = calculateCoordinates();
     if (initialCoords) {
       setCoords(initialCoords);
     }
 
-    timerRef.current = setTimeout(() => {
-      setIsVisible(true);
-      requestAnimationFrame(() => {
-        setIsPositioned(true);
-      });
+    setIsRendered(true);
+
+    enterTimerRef.current = setTimeout(() => {
+      // Recalculate with rendered element dimensions
+      const exactCoords = calculateCoordinates();
+      if (exactCoords) {
+        setCoords(exactCoords);
+      }
+      setIsOpen(true);
     }, delay);
   };
 
   const handleMouseLeave = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setIsPositioned(false);
-    setIsVisible(false);
+    if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+
+    // Smooth exit animation
+    setIsOpen(false);
+
+    // Unmount after exit animation duration completes
+    exitTimerRef.current = setTimeout(() => {
+      setIsRendered(false);
+    }, 150);
   };
 
   const variantStyles = {
-    default: "bg-[#07101e]/95 text-slate-100 border-[#1c3052] shadow-[0_6px_20px_rgba(0,0,0,0.6)]",
-    dark: "bg-slate-950/95 text-slate-100 border-slate-800 shadow-[0_6px_20px_rgba(0,0,0,0.7)]",
-    info: "bg-sky-950/95 text-sky-200 border-sky-800/80 shadow-[0_6px_20px_rgba(14,165,233,0.25)]",
-    success: "bg-emerald-950/95 text-emerald-200 border-emerald-800/80 shadow-[0_6px_20px_rgba(16,185,129,0.25)]",
-    danger: "bg-rose-950/95 text-rose-200 border-rose-800/80 shadow-[0_6px_20px_rgba(244,63,94,0.25)]",
+    default: "bg-[#091122]/98 text-slate-100 border-[#1c3052] shadow-[0_8px_24px_rgba(0,0,0,0.7),0_0_12px_rgba(6,182,212,0.12)]",
+    dark: "bg-slate-950/98 text-slate-100 border-slate-800 shadow-[0_8px_24px_rgba(0,0,0,0.8)]",
+    info: "bg-sky-950/98 text-sky-200 border-sky-800/80 shadow-[0_8px_24px_rgba(14,165,233,0.3)]",
+    success: "bg-emerald-950/98 text-emerald-200 border-emerald-800/80 shadow-[0_8px_24px_rgba(16,185,129,0.3)]",
+    danger: "bg-rose-950/98 text-rose-200 border-rose-800/80 shadow-[0_8px_24px_rgba(244,63,94,0.3)]",
   };
 
   const notchColorMap = {
-    default: "bg-[#07101e] border-[#1c3052]",
+    default: "bg-[#091122] border-[#1c3052]",
     dark: "bg-slate-950 border-slate-800",
     info: "bg-sky-950 border-sky-800/80",
     success: "bg-emerald-950 border-emerald-800/80",
@@ -219,7 +228,7 @@ export function Tooltip({
       </span>
 
       {mounted &&
-        isVisible &&
+        isRendered &&
         createPortal(
           <div
             ref={tooltipRef}
@@ -228,20 +237,20 @@ export function Tooltip({
               left: `${coords.left}px`,
             }}
             role="tooltip"
-            aria-hidden={!isVisible}
+            aria-hidden={!isOpen}
             className={cn(
-              "fixed z-[9999] pointer-events-none select-none",
-              "px-2.5 py-1 rounded-md text-[11px] font-medium tracking-wide",
+              "fixed z-[9999] pointer-events-none select-none will-change-transform transform-gpu",
+              "px-2.5 py-1 rounded-lg text-[11px] font-medium tracking-wide",
               "border backdrop-blur-md whitespace-nowrap",
-              "transition-[opacity,transform] duration-150 ease-out",
-              isPositioned
+              "transition-all duration-150 ease-out",
+              isOpen
                 ? "opacity-100 scale-100 translate-x-0 translate-y-0"
                 : cn(
                     "opacity-0 scale-95",
-                    coords.actualPosition === "top" && "translate-y-1.5",
-                    coords.actualPosition === "bottom" && "-translate-y-1.5",
-                    coords.actualPosition === "left" && "translate-x-1.5",
-                    coords.actualPosition === "right" && "-translate-x-1.5"
+                    coords.actualPosition === "top" && "translate-y-1",
+                    coords.actualPosition === "bottom" && "-translate-y-1",
+                    coords.actualPosition === "left" && "translate-x-1",
+                    coords.actualPosition === "right" && "-translate-x-1"
                   ),
               variantStyles[variant],
               className

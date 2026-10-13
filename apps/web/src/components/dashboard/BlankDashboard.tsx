@@ -118,11 +118,10 @@ export function SuperAdminDashboard({ user }: { user: ReturnType<typeof useAuth>
               <button
                 key={p.id}
                 onClick={() => setSelectedStaffPerspective(p.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  selectedStaffPerspective === p.id
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${selectedStaffPerspective === p.id
                     ? "bg-purple-600 text-white shadow-sm"
                     : "bg-surface-900 text-surface-400 hover:text-surface-200 border border-surface-800"
-                }`}
+                  }`}
               >
                 {p.label}
               </button>

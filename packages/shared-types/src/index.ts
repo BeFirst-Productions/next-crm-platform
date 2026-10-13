@@ -478,4 +478,61 @@ export interface StaffMonthlyCommissionProgressDto {
   staff?: { id: string; name: string; email: string; employeeId?: string };
 }
 
+// ─── Notification Types & DTOs ──────────────────────────────────────────────
 
+export type NotificationType =
+  | "NEW_LEAD_ASSIGNED"
+  | "PROPOSAL_SUBMITTED"
+  | "PROPOSAL_APPROVED"
+  | "PROPOSAL_REJECTED"
+  | "CONTRACT_SIGNED"
+  | "INVOICE_GENERATED"
+  | "PAYMENT_RECEIVED"
+  | "INVOICE_OVERDUE"
+  | "TARGET_ACHIEVED"
+  | "COMMISSION_APPROVED"
+  | "SYSTEM";
+
+export interface NotificationDto {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationStatsDto {
+  total: number;
+  unread: number;
+  read: number;
+  byType: Record<string, number>;
+}
+
+export interface NotificationListResponseDto {
+  items: NotificationDto[];
+  total: number;
+  unreadCount: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface NotificationCleanupResultDto {
+  deletedCount: number;
+  cutoffDate: string;
+  executedAt: string;
+  policy: string;
+}
+
+export interface NotificationCleanupPolicyDto {
+  policy: string;
+  retentionMonths: number;
+  cutoffDateEstimated: string;
+  eligibleForCleanupCount: number;
+  retainedRecentCount: number;
+  nextScheduledRun: string;
+}

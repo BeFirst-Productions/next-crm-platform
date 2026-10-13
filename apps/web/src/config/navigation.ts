@@ -15,6 +15,7 @@ import {
   ActivitySquare,
   Megaphone,
   Share2,
+  Bell,
 } from "lucide-react";
 import type { NavSection } from "@/types/navigation.types";
 
@@ -35,6 +36,13 @@ export const NAVIGATION_CONFIG: readonly NavSection[] = [
         icon: Target,
         roles: ["SUPER_ADMIN", "ADMIN", "SALES_STAFF"] as const,
         description: "Monthly quotas & target pacing",
+      },
+      {
+        title: "Notifications",
+        href: "/dashboard/notifications",
+        icon: Bell,
+        roles: ["SUPER_ADMIN", "ADMIN", "SALES_STAFF", "MARKETING_TEAM"] as const,
+        description: "Activity feed, real-time alerts & history",
       },
     ],
   },

@@ -12,10 +12,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
-  const { user, isAuthenticated, isLoggingOut } = useAuth();
+  const { isLoggingOut } = useAuth();
 
-  // If user is signing out or has no active session, render full-screen transition without sidebar/header
-  if (isLoggingOut || (!isAuthenticated && !user)) {
+  // If user is actively signing out, render full-screen transition
+  if (isLoggingOut) {
     return (
       <div className="fixed inset-0 z-50 bg-[#070d18] flex flex-col items-center justify-center gap-4 animate-fade-in select-none">
         <div className="flex flex-col items-center gap-3">

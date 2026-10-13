@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { UserSession } from "@/types/auth.types";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface SalesStaffDashboardProps {
   user?: UserSession | null;
@@ -651,13 +652,15 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
               <Filter className="w-3.5 h-3.5" />
               <span>Apply Filter</span>
             </button>
-            <button
-              onClick={handleResetFilters}
-              className="p-2 rounded-xl border border-slate-700 hover:border-slate-600 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Reset Filters"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
+            <Tooltip content="Reset Filters" position="top">
+              <button
+                onClick={handleResetFilters}
+                className="p-2 rounded-xl border border-slate-700 hover:border-slate-600 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Reset Filters"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -735,24 +738,30 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
                   {/* Action Icons: View, Edit, Dots */}
                   <td className="py-3 px-3 text-center">
                     <div className="flex items-center justify-center gap-2 text-slate-400">
-                      <button
-                        className="hover:text-cyan-400 transition-colors p-1"
-                        title="View"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        className="hover:text-blue-400 transition-colors p-1"
-                        title="Edit"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        className="hover:text-white transition-colors p-1"
-                        title="More Options"
-                      >
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
+                      <Tooltip content="View Details" position="top">
+                        <button
+                          className="hover:text-cyan-400 transition-colors p-1 cursor-pointer"
+                          aria-label="View Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Edit Record" position="top">
+                        <button
+                          className="hover:text-blue-400 transition-colors p-1 cursor-pointer"
+                          aria-label="Edit Record"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="More Options" position="top">
+                        <button
+                          className="hover:text-white transition-colors p-1 cursor-pointer"
+                          aria-label="More Options"
+                        >
+                          <MoreVertical className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
                     </div>
                   </td>
                 </tr>

@@ -5,6 +5,19 @@
 :root {
   --background: #020617;
   --foreground: #f8fafc;
+  --color-scheme: dark;
+}
+
+html.dark {
+  --background: #020617;
+  --foreground: #f8fafc;
+  color-scheme: dark;
+}
+
+html.light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  color-scheme: light;
 }
 
 body {
@@ -41,4 +54,448 @@ body {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(51, 65, 85, 0.4);
+}
+
+/* ========================================================================== */
+/* LIGHT THEME COMPREHENSIVE OVERRIDES (Active when html has .light class)     */
+/* ========================================================================== */
+
+html.light {
+  background-color: #f8fafc !important;
+}
+
+/* ==========================================================================
+   Executive Light Theme Design System (html.light)
+   High contrast, elevated card panels, crisp slate borders, rich typography
+   ========================================================================== */
+
+/* 1. Canvas & Layout Background (Cool Slate-100 canvas creates depth behind white panels) */
+html.light,
+html.light body,
+html.light .bg-surface-950,
+html.light .min-h-screen,
+html.light main,
+html.light [class*="bg-[#070d18]"],
+html.light div.min-h-screen[class*="bg-[#080e1a]"],
+html.light div[class*="min-h-screen bg-[#080e1a]"] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* 2. Top Header & Sidebar (Clean White with clear structural borders) */
+html.light header,
+html.light aside {
+  background-color: #ffffff !important;
+}
+
+html.light header {
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
+}
+
+html.light header span,
+html.light header h2,
+html.light header p {
+  color: #0f172a !important;
+}
+
+html.light header [class*="bg-[#0b1426]"] {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+}
+
+html.light aside {
+  border-right: 1px solid #e2e8f0 !important;
+  box-shadow: 1px 0 4px 0 rgba(15, 23, 42, 0.03) !important;
+}
+
+/* Sidebar Logo: High-contrast filter so brand is bold and crisp */
+html.light aside img[src="/logo.svg"] {
+  filter: brightness(0.2) contrast(1.3);
+}
+
+/* Sidebar Navigation Items */
+html.light aside a:not([class*="bg-[#0080ff]"]) {
+  color: #334155 !important;
+}
+
+html.light aside a:not([class*="bg-[#0080ff]"]) svg {
+  color: #64748b !important;
+}
+
+html.light aside a:not([class*="bg-[#0080ff]"]):hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.light aside a:not([class*="bg-[#0080ff]"]):hover svg {
+  color: #0284c7 !important;
+}
+
+/* 3. Cards & Panels (Crisp Pure White elevated above #f1f5f9 canvas) */
+html.light [class*="bg-[#0b1426]"],
+html.light [class*="bg-[#0b1527]"] {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.03) !important;
+}
+
+/* Sub-panels, Table Headers, Filter bars */
+html.light [class*="bg-[#091122]"],
+html.light [class*="bg-[#080f1c]"],
+html.light [class*="bg-[#080f1d]"],
+html.light [class*="bg-[#070e1c]"],
+html.light [class*="bg-[#070c17]"],
+html.light [class*="bg-[#0a1324]"] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Inset containers, Active buttons, Sub-tracks */
+html.light [class*="bg-[#121f38]"],
+html.light [class*="bg-[#13233f]"],
+html.light [class*="bg-[#101b2f]"],
+html.light [class*="bg-[#0f1d38]"],
+html.light [class*="bg-[#0c1628]"] {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* 4. Table & List Dividers (Eliminates harsh dark navy divider bars) */
+html.light [class*="divide-[#132037]"] > :not([hidden]) ~ :not([hidden]),
+html.light [class*="divide-[#13223b]"] > :not([hidden]) ~ :not([hidden]),
+html.light [class*="divide-[#142138]"] > :not([hidden]) ~ :not([hidden]),
+html.light [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* 5. Notification Rows & High-Contrast Items */
+html.light [class*="bg-[#0c182e]"],
+html.light [class*="bg-[#0c1930]"],
+html.light [class*="bg-[#0c1933]"] {
+  background-color: #f0f9ff !important;
+  border-left-color: #0284c7 !important;
+}
+
+html.light [class*="hover:bg-[#0f1f3f]"]:hover {
+  background-color: #e0f2fe !important;
+}
+
+html.light [class*="hover:bg-[#0e182e]"]:hover,
+html.light [class*="hover:bg-[#0f1b30]"]:hover,
+html.light [class*="hover:bg-[#0b1528]"]:hover,
+html.light [class*="hover:bg-[#121f38]"]:hover,
+html.light [class*="hover:bg-[#102140]"]:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Remove low opacity on read items to keep text readable */
+html.light [class*="opacity-85"] {
+  opacity: 1 !important;
+}
+
+/* 6. Top Header Actions & Badges */
+/* Retention Policy Button */
+html.light [class*="from-cyan-600/20"] {
+  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25) !important;
+}
+html.light [class*="from-cyan-600/20"] span,
+html.light [class*="from-cyan-600/20"] svg {
+  color: #ffffff !important;
+}
+
+/* Action buttons in header (Mark all read, Clear history, Refresh) */
+html.light div[class*="gap-2.5"] button {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05) !important;
+}
+html.light div[class*="gap-2.5"] button:hover {
+  background-color: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+/* Live Sync Active Pill */
+html.light span[class*="bg-emerald-950/60"] {
+  background-color: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #047857 !important;
+}
+
+/* 7. Action Buttons on Rows (Checkmark & Trash) */
+html.light button[class*="hover:bg-cyan-950"]:not(:hover),
+html.light button[class*="hover:bg-rose-950"]:not(:hover) {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: #64748b !important;
+}
+
+html.light button[class*="hover:bg-cyan-950"]:hover {
+  background-color: #ecfeff !important;
+  border-color: #a5f3fc !important;
+  color: #0891b2 !important;
+}
+
+html.light button[class*="hover:bg-rose-950"]:hover {
+  background-color: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #e11d48 !important;
+}
+
+/* 8. Segmented Filter Tabs */
+html.light div[class*="flex items-center p-1 rounded-xl bg-[#080e1a]"] {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light div[class*="flex items-center p-1 rounded-xl bg-[#080e1a]"] button:not([class*="bg-cyan-500"]):not([class*="bg-rose-500"]):not([class*="bg-emerald-500"]) {
+  color: #475569 !important;
+  font-weight: 600 !important;
+}
+
+html.light div[class*="flex items-center p-1 rounded-xl bg-[#080e1a]"] button:not([class*="bg-cyan-500"]):not([class*="bg-rose-500"]):not([class*="bg-emerald-500"]):hover {
+  color: #0f172a !important;
+  background-color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* 9. Category Badges & Action Chips */
+html.light span[class*="bg-purple-950"],
+html.light div[class*="bg-purple-950"] {
+  background-color: #faf5ff !important;
+  border-color: #e9d5ff !important;
+  color: #7e22ce !important;
+}
+html.light span[class*="bg-cyan-950"],
+html.light div[class*="bg-cyan-950"] {
+  background-color: #ecfeff !important;
+  border-color: #a5f3fc !important;
+  color: #0369a1 !important;
+}
+html.light span[class*="bg-emerald-950"],
+html.light div[class*="bg-emerald-950"] {
+  background-color: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #047857 !important;
+}
+html.light span[class*="bg-amber-950"],
+html.light div[class*="bg-amber-950"] {
+  background-color: #fffbeb !important;
+  border-color: #fde68a !important;
+  color: #b45309 !important;
+}
+html.light span[class*="bg-rose-950"],
+html.light div[class*="bg-rose-950"] {
+  background-color: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+}
+html.light span[class*="bg-blue-950"],
+html.light div[class*="bg-blue-950"] {
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1d4ed8 !important;
+}
+html.light span[class*="bg-slate-900"],
+html.light span[class*="bg-slate-800"] {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+/* Category Icon Containers */
+html.light [class*="bg-purple-500/10"] {
+  background-color: #f3e8ff !important;
+  color: #7e22ce !important;
+  border-color: #d8b4fe !important;
+}
+html.light [class*="bg-cyan-500/10"] {
+  background-color: #cffafe !important;
+  color: #0891b2 !important;
+  border-color: #67e8f9 !important;
+}
+html.light [class*="bg-emerald-500/10"] {
+  background-color: #d1fae5 !important;
+  color: #059669 !important;
+  border-color: #6ee7b7 !important;
+}
+html.light [class*="bg-amber-500/10"] {
+  background-color: #fef3c7 !important;
+  color: #d97706 !important;
+  border-color: #fcd34d !important;
+}
+html.light [class*="bg-rose-500/10"] {
+  background-color: #ffe4e6 !important;
+  color: #e11d48 !important;
+  border-color: #fda4af !important;
+}
+html.light [class*="bg-blue-500/10"] {
+  background-color: #dbeafe !important;
+  color: #2563eb !important;
+  border-color: #93c5fd !important;
+}
+
+/* Reference button chips (CLIENT, SYSTEM, INVOICE, PROPOSAL) */
+html.light button[class*="border-[#1a2d52]"] {
+  background-color: #e0f2fe !important;
+  border-color: #bae6fd !important;
+  color: #0284c7 !important;
+}
+html.light button[class*="border-[#1a2d52]"]:hover {
+  background-color: #bae6fd !important;
+  color: #0369a1 !important;
+}
+
+/* 10. KPI Stat Cards Enhancement */
+html.light [class*="grid-cols-1"] > [class*="bg-[#0b1426]"] p[class*="text-slate-400"] {
+  color: #475569 !important;
+  font-weight: 600 !important;
+}
+html.light [class*="grid-cols-1"] > [class*="bg-[#0b1426]"] p[class*="text-slate-500"] {
+  color: #64748b !important;
+}
+
+/* 11. Dropdown Card Shadows & Borders */
+html.light div[class*="shadow-[0_25px_60px_-15px_rgba(0,0,0,0.95)"] {
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.12), 0 0 1px 1px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* 12. General Borders */
+html.light [class*="border-[#142138]"],
+html.light [class*="border-[#152238]"],
+html.light [class*="border-[#162544]"],
+html.light [class*="border-[#1d2f50]"],
+html.light [class*="border-[#1b2f52]"],
+html.light [class*="border-[#142340]"],
+html.light [class*="border-[#14223b]"],
+html.light [class*="border-[#13223b]"],
+html.light [class*="border-[#132037]"],
+html.light [class*="border-[#132038]"],
+html.light [class*="border-[#182a47]"],
+html.light [class*="border-[#1a2e50]"],
+html.light [class*="border-[#1f365d]"],
+html.light [class*="border-[#1a2f58]"],
+html.light [class*="border-[#162744]"],
+html.light [class*="border-[#1d3158]"],
+html.light [class*="border-[#1b2b48]"],
+html.light [class*="border-[#1d3056]"],
+html.light [class*="border-[#1a2d52]"],
+html.light [class*="border-slate-800"],
+html.light [class*="border-slate-700"] {
+  border-color: #e2e8f0 !important;
+}
+
+/* 13. Typography (High Contrast for Pitch-Black & Deep Slate Readability) */
+html.light .text-white,
+html.light [class*="text-slate-100"] {
+  color: #0f172a !important;
+}
+
+html.light [class*="text-slate-200"] {
+  color: #1e293b !important;
+}
+
+html.light [class*="text-slate-300"] {
+  color: #334155 !important;
+}
+
+html.light [class*="text-slate-400"] {
+  color: #475569 !important;
+}
+
+html.light [class*="text-slate-500"] {
+  color: #64748b !important;
+}
+
+html.light [class*="text-slate-600"] {
+  color: #64748b !important;
+}
+
+html.light [class*="text-[#22d3ee]"] {
+  color: #0284c7 !important;
+}
+
+/* Preserve bright text on solid / colored badges & buttons */
+html.light button.bg-cyan-500,
+html.light button.bg-cyan-600,
+html.light button.bg-rose-500,
+html.light button.bg-rose-600,
+html.light button.bg-blue-600,
+html.light button.bg-emerald-600,
+html.light [class*="bg-cyan-500"] .text-slate-950,
+html.light [class*="bg-rose-500"] .text-white,
+html.light [class*="bg-rose-600"] .text-white,
+html.light [class*="from-rose-500"] .text-white,
+html.light [class*="bg-rose-500 text-white"],
+html.light span.bg-rose-500.text-white {
+  color: #ffffff !important;
+}
+
+html.light [class*="bg-cyan-500 text-slate-950"] {
+  color: #080e1a !important;
+}
+
+/* 14. Form Inputs, Selects, and Textareas */
+html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light select,
+html.light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html.light input:not([type="checkbox"]):not([type="radio"]):focus,
+html.light select:focus,
+html.light textarea:focus {
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15) !important;
+}
+
+html.light input:not([type="checkbox"]):not([type="radio"])::placeholder,
+html.light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* 15. Checkboxes & Radios */
+html.light input[type="checkbox"],
+html.light input[type="radio"] {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* 16. Hover states */
+html.light tr:hover,
+html.light .group:hover {
+  background-color: #f8fafc !important;
+}
+
+/* 17. Scrollbar */
+html.light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 18. Unified Tooltips */
+html.light [role="tooltip"] {
+  background-color: rgba(15, 23, 42, 0.96) !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25) !important;
+}
+
+html.light [role="tooltip"] span[class*="rotate-45"] {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
 }

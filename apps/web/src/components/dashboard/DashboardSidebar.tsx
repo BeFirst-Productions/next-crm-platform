@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface DashboardSidebarProps {
   isOpen: boolean;
@@ -353,15 +354,16 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
             </div>
 
             {!isSalesStaff && (
-              <button
-                onClick={() => logout()}
-                disabled={isLoading}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors shrink-0"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+              <Tooltip content="Sign Out" position="top" variant="danger">
+                <button
+                  onClick={() => logout()}
+                  disabled={isLoading}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors shrink-0 cursor-pointer"
+                  aria-label="Sign Out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </Tooltip>
             )}
           </div>
 

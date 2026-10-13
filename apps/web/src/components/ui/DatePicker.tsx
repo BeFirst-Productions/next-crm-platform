@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 export interface DatePickerProps {
   value?: string | null;
@@ -334,30 +335,34 @@ export function DatePicker({
         {/* Right Controls: Clear button + Interactive Calendar Toggle */}
         <div className="absolute right-2 flex items-center gap-1">
           {cleanValue && !disabled && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Clear Date"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <Tooltip content="Clear Date" position="top">
+              <button
+                type="button"
+                onClick={handleClear}
+                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Clear Date"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
           )}
 
-          <button
-            type="button"
-            onClick={handleOpenCalendar}
-            disabled={disabled}
-            className={cn(
-              "p-1.5 rounded-lg text-slate-300 hover:text-white transition-all cursor-pointer",
-              isOpen
-                ? "bg-blue-600/30 text-blue-400 border border-blue-500/40"
-                : "hover:bg-[#162544]"
-            )}
-            title="Open Interactive Calendar"
-          >
-            <CalendarIcon className="w-4 h-4 text-cyan-400" />
-          </button>
+          <Tooltip content="Open Interactive Calendar" position="top">
+            <button
+              type="button"
+              onClick={handleOpenCalendar}
+              disabled={disabled}
+              className={cn(
+                "p-1.5 rounded-lg text-slate-300 hover:text-white transition-all cursor-pointer",
+                isOpen
+                  ? "bg-blue-600/30 text-blue-400 border border-blue-500/40"
+                  : "hover:bg-[#162544]"
+              )}
+              aria-label="Open Interactive Calendar"
+            >
+              <CalendarIcon className="w-4 h-4 text-cyan-400" />
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -373,14 +378,16 @@ export function DatePicker({
         <div className="absolute z-50 mt-1.5 w-72 rounded-2xl bg-[#0b1426] border border-[#1d3158] shadow-2xl p-4 animate-fade-in backdrop-blur-md">
           {/* Calendar Header with Month/Year Navigation */}
           <div className="flex items-center justify-between gap-1 pb-3 mb-2 border-b border-[#162544]">
-            <button
-              type="button"
-              onClick={handlePrevMonth}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#13223f] transition-colors cursor-pointer"
-              title="Previous Month"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            <Tooltip content="Previous Month" position="top">
+              <button
+                type="button"
+                onClick={handlePrevMonth}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#13223f] transition-colors cursor-pointer"
+                aria-label="Previous Month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </Tooltip>
 
             {/* Quick Month & Year Dropdowns */}
             <div className="flex items-center gap-1.5">
@@ -409,14 +416,16 @@ export function DatePicker({
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={handleNextMonth}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#13223f] transition-colors cursor-pointer"
-              title="Next Month"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            <Tooltip content="Next Month" position="top">
+              <button
+                type="button"
+                onClick={handleNextMonth}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#13223f] transition-colors cursor-pointer"
+                aria-label="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </Tooltip>
           </div>
 
           {/* Days of Week Row */}
