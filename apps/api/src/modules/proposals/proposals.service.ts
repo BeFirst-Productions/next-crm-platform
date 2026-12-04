@@ -53,7 +53,16 @@ export async function getProposalById(id: string, actorId: string, actorRole: Ro
   const proposal = await prisma.proposal.findUnique({
     where: { id },
     include: {
-      items: true,
+      items: {
+        include: {
+          package: {
+            include: {
+              features: { orderBy: { sortOrder: "asc" } },
+            },
+          },
+          addon: true,
+        },
+      },
       lead: true,
       client: { include: { contacts: true } },
       salesStaff: { select: { id: true, name: true, email: true } },
@@ -186,6 +195,7 @@ export async function transitionProposal(
 }
 
 export interface SaveClientProposalInput {
+  leadId?: string;
   companyDetails: {
     companyName: string;
     contactPerson: string;
@@ -245,7 +255,12 @@ export async function saveClientProposal(
 
   // 2. Resolve or create Lead
   let lead = null;
-  if (companyDetails.emailAddress && companyDetails.emailAddress.trim()) {
+  if (input.leadId) {
+    lead = await prisma.lead.findUnique({
+      where: { id: input.leadId },
+    });
+  }
+  if (!lead && companyDetails.emailAddress && companyDetails.emailAddress.trim()) {
     lead = await prisma.lead.findFirst({
       where: { email: { equals: companyDetails.emailAddress.trim(), mode: "insensitive" } },
     });
@@ -256,7 +271,15 @@ export async function saveClientProposal(
     });
   }
 
-  if (!lead) {
+  if (lead) {
+    // Optionally advance lead status to PROPOSAL_SENT if it's currently NEW, CONTACTED, QUALIFIED, or INTERESTED
+    if (["NEW", "CONTACTED", "QUALIFIED", "INTERESTED"].includes(lead.status)) {
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: { status: "PROPOSAL_SENT" },
+      });
+    }
+  } else {
     const count = await prisma.lead.count();
     const customLeadId = `LED-${1000 + count + 1}`;
     lead = await prisma.lead.create({
@@ -340,7 +363,13 @@ export async function saveClientProposal(
     const addonMap = new Map(dbAddons.map((a) => [a.id, a]));
 
     for (const addonItem of input.selectedAddons) {
-      const dbAddon = addonMap.get(addonItem.id);
+      let dbAddon = addonMap.get(addonItem.id);
+      if (!dbAddon && addonItem.name) {
+        dbAddon = await prisma.addon.findFirst({
+          where: { name: { equals: addonItem.name.trim(), mode: "insensitive" } },
+        }) || undefined;
+      }
+
       if (dbAddon) {
         const price = Number(dbAddon.price);
         resolvedItems.push({

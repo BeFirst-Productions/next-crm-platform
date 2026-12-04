@@ -302,7 +302,7 @@ export const DEFAULT_PROPOSAL_HTML_TEMPLATE = `
               {{/each}}
             </ul>
           </td>
-          <td style="text-align: right; font-weight: 700; color: #f8fafc;">\${{packagePrice}}</td>
+          <td style="text-align: right; font-weight: 700; color: #f8fafc;">AED {{packagePrice}}</td>
         </tr>
       </tbody>
     </table>
@@ -323,8 +323,8 @@ export const DEFAULT_PROPOSAL_HTML_TEMPLATE = `
         <tr>
           <td><strong style="color: #f8fafc;">{{this.name}}</strong></td>
           <td style="text-align: center;">{{this.quantity}}</td>
-          <td style="text-align: right;">\${{this.unitPrice}}</td>
-          <td style="text-align: right; font-weight: 600; color: #f8fafc;">\${{this.total}}</td>
+          <td style="text-align: right;">AED {{this.unitPrice}}</td>
+          <td style="text-align: right; font-weight: 600; color: #f8fafc;">AED {{this.total}}</td>
         </tr>
         {{/each}}
       </tbody>
@@ -334,23 +334,23 @@ export const DEFAULT_PROPOSAL_HTML_TEMPLATE = `
     <div class="total-box">
       <div class="total-row">
         <span>Subtotal:</span>
-        <span>\${{subtotal}}</span>
+        <span>AED {{subtotal}}</span>
       </div>
       {{#if discount}}
       <div class="total-row">
         <span>Discount:</span>
-        <span style="color: #10b981;">-\${{discount}}</span>
+        <span style="color: #10b981;">-AED {{discount}}</span>
       </div>
       {{/if}}
       {{#if tax}}
       <div class="total-row">
         <span>Tax / VAT:</span>
-        <span>+\${{tax}}</span>
+        <span>+AED {{tax}}</span>
       </div>
       {{/if}}
       <div class="total-row grand">
         <span>Total Investment:</span>
-        <span>\${{total}}</span>
+        <span>AED {{total}}</span>
       </div>
     </div>
 

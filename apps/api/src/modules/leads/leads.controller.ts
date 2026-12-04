@@ -43,7 +43,7 @@ export async function getById(req: Request, res: Response) {
 }
 
 export async function create(req: Request, res: Response) {
-  const lead = await service.createLead(req.body, req.user!.sub);
+  const lead = await service.createLead(req.body, req.user!.sub, req.user!.role as RoleName);
   return ApiResponse.created(res, lead, "Lead created");
 }
 

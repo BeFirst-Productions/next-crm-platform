@@ -10,7 +10,6 @@ import {
   Building2,
   Shield,
   Search,
-  Filter,
   RotateCcw,
   Download,
   Calendar,
@@ -21,10 +20,12 @@ import {
   ChevronRight,
   Plus,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useToast } from "@/hooks/useToast";
 import { CreateUserFormCard, PRESET_AVATARS } from "@/components/admin/CreateUserFormCard";
+import { TableRowsSkeleton, StatCardsSkeleton } from "@/components/ui/Skeleton";
 
 // ============================================================================
 // TYPES
@@ -155,6 +156,19 @@ export default function UserManagementPage() {
   const [roleFilter, setRoleFilter] = React.useState<string>("All Roles");
   const [departmentFilter, setDepartmentFilter] = React.useState<string>("All Departments");
   const [statusFilter, setStatusFilter] = React.useState<string>("All Status");
+
+  // Active filters count & state
+  const activeFilterCount = React.useMemo(() => {
+    let count = 0;
+    if (roleFilter !== "All Roles") count++;
+    if (departmentFilter !== "All Departments") count++;
+    if (statusFilter !== "All Status") count++;
+    return count;
+  }, [roleFilter, departmentFilter, statusFilter]);
+
+  const hasAnyFilterOrSearch = Boolean(
+    searchQuery.trim() !== "" || activeFilterCount > 0
+  );
 
   // Pagination State
   const [currentPage, setCurrentPage] = React.useState(1);
@@ -315,9 +329,12 @@ export default function UserManagementPage() {
       {/* -------------------------------------------------------------------- */}
       {/* 2. KPI METRICS CARDS (6 Grid Cards across) */}
       {/* -------------------------------------------------------------------- */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-3.5">
-        {/* Total Users */}
-        <div className="bg-[#0b1426] border border-[#162544] rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+      {isLoading && users.length === 0 ? (
+        <StatCardsSkeleton count={6} />
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-3.5">
+          {/* Total Users */}
+          <div className="bg-[#0b1426] border border-[#162544] rounded-2xl p-4 flex flex-col justify-between shadow-sm">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-blue-600/25 border border-blue-500/40 text-blue-400 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
@@ -436,6 +453,7 @@ export default function UserManagementPage() {
           </div>
         </div>
       </div>
+    )}
 
       {/* -------------------------------------------------------------------- */}
       {/* 3. SEARCH & FILTERS BAR */}
@@ -458,7 +476,23 @@ export default function UserManagementPage() {
                 placeholder="Search by name, email or phone..."
                 className="w-full bg-[#0d182e] border border-[#1a2d52] focus:border-cyan-500/70 focus:ring-1 focus:ring-cyan-500/30 text-xs text-slate-200 placeholder:text-slate-500 rounded-xl px-3.5 py-2 pr-9 outline-none transition-all"
               />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center">
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCurrentPage(1);
+                    }}
+                    className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                )}
+              </div>
             </div>
           </div>
 
@@ -533,24 +567,92 @@ export default function UserManagementPage() {
             </div>
           </div>
 
-          {/* Action Buttons: Filter & Reset (2 cols) */}
-          <div className="lg:col-span-2 flex items-center gap-2">
+          {/* Action: Reset Filters (2 cols - No redundant Filter button) */}
+          <div className="lg:col-span-2">
             <button
-              onClick={() => setCurrentPage(1)}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10 text-xs font-semibold transition-all cursor-pointer"
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>Filter</span>
-            </button>
-            <button
+              type="button"
               onClick={handleResetFilters}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 hover:border-slate-600 text-slate-300 hover:bg-slate-800/60 text-xs font-medium transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700 hover:border-slate-500 bg-[#0d182e] hover:bg-slate-800/80 text-slate-300 hover:text-white text-xs font-medium transition-all cursor-pointer shadow-sm group"
+              title="Reset all filters and search"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-slate-400 group-hover:rotate-180 transition-transform duration-300" />
               <span>Reset</span>
             </button>
           </div>
         </div>
+
+        {/* Active Filter Chips */}
+        {hasAnyFilterOrSearch && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-3 mt-3 border-t border-[#14233f] text-xs">
+            <span className="text-[11px] text-slate-400 font-medium mr-1">
+              Active filters:
+            </span>
+
+            {searchQuery && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-300 border border-slate-700">
+                <span>Search: &quot;{searchQuery}&quot;</span>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Remove search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {roleFilter !== "All Roles" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-blue-950/70 text-blue-300 border border-blue-500/40">
+                <span>Role: {roleFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setRoleFilter("All Roles")}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Remove role filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {departmentFilter !== "All Departments" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-purple-950/70 text-purple-300 border border-purple-500/40">
+                <span>Dept: {departmentFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setDepartmentFilter("All Departments")}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Remove department filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== "All Status" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-950/70 text-emerald-300 border border-emerald-500/40">
+                <span>Status: {statusFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("All Status")}
+                  className="hover:text-white transition-colors cursor-pointer"
+                  title="Remove status filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-[11px] text-cyan-400 hover:text-cyan-300 hover:underline ml-1 cursor-pointer font-medium"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* -------------------------------------------------------------------- */}
@@ -586,80 +688,75 @@ export default function UserManagementPage() {
         </div>
 
         {/* User Directory Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left text-sm border-separate border-spacing-0 min-w-[1250px]">
             <thead>
-              <tr className="border-b border-[#14233f] bg-[#091122]/60 text-xs font-bold uppercase tracking-wider text-slate-400">
-                <th className="py-3.5 px-4">
+              <tr className="border-b border-[#14233f] text-xs font-bold uppercase tracking-wider text-slate-400">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[190px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>USER</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[210px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>EMAIL</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[150px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>PHONE</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[160px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>ROLE</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[140px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>DEPARTMENT</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[140px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>JOINING DATE</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[130px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>SALES TARGET</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[125px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>COMMISSION %</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">
+                <th className="py-3.5 px-4 whitespace-nowrap min-w-[110px] border-b border-[#14233f] bg-[#091122]">
                   <div className="flex items-center gap-1.5 cursor-pointer hover:text-slate-200">
                     <span>STATUS</span>
                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4 text-center">ACTION</th>
+                <th className="py-3.5 px-4 text-center whitespace-nowrap min-w-[105px] w-[105px] sticky right-0 z-30 bg-[#091122] border-b border-[#14233f] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">
+                  ACTION
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#131f38]">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={10} className="py-14 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                      <span className="text-sm text-slate-400">Loading users from database...</span>
-                    </div>
-                  </td>
-                </tr>
+              {isLoading && users.length === 0 ? (
+                <TableRowsSkeleton columns={10} rows={8} stickyLastColumn />
               ) : paginatedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-sm text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-sm text-slate-400 border-b border-[#131f38]">
                     No users match your criteria. Try resetting the filters.
                   </td>
                 </tr>
@@ -679,7 +776,7 @@ export default function UserManagementPage() {
                       className="hover:bg-[#0f1d38]/60 transition-colors group"
                     >
                       {/* User Info (Avatar, Name, Employee ID) */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap border-b border-[#131f38]">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full overflow-hidden border border-slate-700 shrink-0 bg-slate-800">
                             <img
@@ -703,17 +800,17 @@ export default function UserManagementPage() {
                       </td>
 
                       {/* Email */}
-                      <td className="py-3.5 px-4 text-slate-300 font-mono text-sm">
+                      <td className="py-3.5 px-4 text-slate-300 font-mono text-sm whitespace-nowrap border-b border-[#131f38]">
                         {user.email}
                       </td>
 
                       {/* Phone */}
-                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm">
+                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm border-b border-[#131f38]">
                         {user.phone}
                       </td>
 
                       {/* Role Badge */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-4 whitespace-nowrap border-b border-[#131f38]">
                         <span
                           className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border ${roleBadgeStyle}`}
                         >
@@ -722,12 +819,12 @@ export default function UserManagementPage() {
                       </td>
 
                       {/* Department */}
-                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm">
+                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm border-b border-[#131f38]">
                         {user.department}
                       </td>
 
                       {/* Joining Date */}
-                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm">
+                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm border-b border-[#131f38]">
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-4 h-4 text-slate-500" />
                           <span>{user.joiningDate}</span>
@@ -735,19 +832,19 @@ export default function UserManagementPage() {
                       </td>
 
                       {/* Sales Target */}
-                      <td className="py-3.5 px-4 text-slate-200 font-medium whitespace-nowrap text-sm">
+                      <td className="py-3.5 px-4 text-slate-200 font-medium whitespace-nowrap text-sm border-b border-[#131f38]">
                         {user.salesTarget > 0
                           ? `AED ${user.salesTarget.toLocaleString()}`
                           : "AED 0"}
                       </td>
 
                       {/* Commission % */}
-                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm">
+                      <td className="py-3.5 px-4 text-slate-300 whitespace-nowrap text-sm border-b border-[#131f38]">
                         {user.commissionRate}%
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-4 whitespace-nowrap border-b border-[#131f38]">
                         {user.status === "Active" ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border bg-[#062c20] text-emerald-400 border-emerald-500/30">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -762,7 +859,7 @@ export default function UserManagementPage() {
                       </td>
 
                       {/* Action Buttons */}
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap sticky right-0 z-20 bg-[#0b1426] group-hover:bg-[#0f1d38] border-b border-[#131f38] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors min-w-[105px] w-[105px]">
                         <div className="flex items-center justify-center gap-1.5">
                           {/* Edit Button */}
                           <button

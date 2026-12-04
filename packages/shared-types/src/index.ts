@@ -290,6 +290,22 @@ export interface LeadDto {
 
   convertedAt?: string | null;
   client?: ClientDto | null;
+  proposals?: Array<{
+    id: string;
+    proposalNumber: string;
+    status: string;
+    total: number | string;
+    createdAt: string;
+    pdfUrl?: string | null;
+    items?: Array<{
+      id: string;
+      itemType: string;
+      name: string;
+      quantity: number;
+      unitPrice: number | string;
+      total: number | string;
+    }>;
+  }>;
   createdAt: string;
   updatedAt: string;
 }

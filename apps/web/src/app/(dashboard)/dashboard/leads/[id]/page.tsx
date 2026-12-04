@@ -37,12 +37,17 @@ import {
   Save,
   Briefcase,
   Layers,
+  Eye,
+  Printer,
+  Plus,
 } from "lucide-react";
 import type { LeadDto, LeadStatus } from "@next-digital-crm/shared-types";
+import { ProposalDeckView, ProposalDeckData } from "@/components/proposal/ProposalDeckView";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { ConvertLeadModal } from "@/components/leads/ConvertLeadModal";
+import { DetailViewSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/hooks/useToast";
 import {
   fetchLeadById,
@@ -149,7 +154,7 @@ const STATUS_BADGES: Record<
   },
 };
 
-type TabType = "overview" | "audit" | "notes" | "all";
+type TabType = "overview" | "proposals" | "audit" | "notes" | "all";
 
 export default function LeadDetailPage() {
   const params = useParams();
@@ -172,6 +177,9 @@ export default function LeadDetailPage() {
   // Active Workspace Tab
   const [activeTab, setActiveTab] = React.useState<TabType>("overview");
 
+  // Proposal Deck Preview Modal State
+  const [selectedDeckData, setSelectedDeckData] = React.useState<ProposalDeckData | null>(null);
+
   // Interactive Quick Note State
   const [quickNotes, setQuickNotes] = React.useState<string>("");
   const [isSavingNotes, setIsSavingNotes] = React.useState<boolean>(false);
@@ -188,6 +196,86 @@ export default function LeadDetailPage() {
 
   // Copy Feedback
   const [copiedField, setCopiedField] = React.useState<string | null>(null);
+
+  const handleOpenDeck = (p: any) => {
+    const pkgItem = p.items?.find((i: any) => i.itemType === "PACKAGE") || p.items?.[0];
+    const addonItems = p.items?.filter((i: any) => i.itemType === "ADDON") || [];
+    const grandTotal = Number(p.total) || 0;
+    const subTotal = Number(p.subtotal) || (grandTotal / 1.05);
+    const vatAmount = Number(p.tax) || (grandTotal - subTotal);
+
+    // Dynamic Package Features extracted from Database relations:
+    const dbFeatures = pkgItem?.package?.features || (lead?.recommendedPackage as any)?.features || [];
+    const packageFeatures: string[] = dbFeatures
+      .filter((f: any) => f.included !== false)
+      .map((f: any) => (f.featureValue ? `${f.featureName}: ${f.featureValue}` : f.featureName));
+
+    if (packageFeatures.length === 0) {
+      const pkgNameLower = (pkgItem?.name || lead?.recommendedPackage?.name || "").toLowerCase();
+      if (pkgNameLower.includes("basic") || pkgNameLower.includes("starter")) {
+        packageFeatures.push(
+          "1-5 Responsive Web Pages",
+          "Mobile-First UI/UX Optimisation",
+          "Contact & Enquiry Lead Capture Form",
+          "Standard Cloud Delivery & SSL",
+          "Basic Technical SEO Meta Setup"
+        );
+      } else if (pkgNameLower.includes("business") || pkgNameLower.includes("growth")) {
+        packageFeatures.push(
+          "Up to 10 Custom Web Pages",
+          "Interactive UI/UX Experience",
+          "Dynamic Blog & News Module",
+          "Lead Capture Funnel & WhatsApp Bot",
+          "Speed & Security Optimisation",
+          "30 Days Post-Launch Warranty"
+        );
+      } else {
+        packageFeatures.push(
+          "Bespoke System Architecture & Design",
+          "Interactive Component Ecosystem",
+          "Custom Admin Management Panel",
+          "Multi-Platform Integration & Testing",
+          "Dedicated Project Manager & Warranty"
+        );
+      }
+    }
+
+    const selectedAddons = addonItems.map((a: any) => ({
+      id: a.addonId || a.id,
+      name: a.name || a.addon?.name || "Custom Add-on",
+      price: Number(a.total || a.unitPrice || a.addon?.price || 0),
+      quantity: Number(a.quantity) || 1,
+    }));
+
+    const deckData: ProposalDeckData = {
+      clientName: lead?.contactPerson || "Client Representative",
+      companyName: lead?.companyName || "Valued Client",
+      email: lead?.email || undefined,
+      phone: lead?.phone || undefined,
+      location: lead?.location || undefined,
+      industry: lead?.industry || undefined,
+      packageName: pkgItem?.name || lead?.recommendedPackage?.name || "Digital Transformation Solution",
+      packagePrice: Number(pkgItem?.unitPrice || pkgItem?.total || lead?.recommendedPackage?.price || grandTotal),
+      packageFeatures,
+      selectedAddons,
+      subTotal,
+      vatAmount,
+      grandTotal,
+      proposalNumber: p.proposalNumber,
+      proposalDate: new Date(p.createdAt).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+      expectedDeliveryDate: lead?.expectedDeliveryDate || undefined,
+      projectDescription: lead?.projectDescription || undefined,
+      additionalNotes: lead?.additionalNotes || undefined,
+      salesStaffName: lead?.assignedStaff?.name || lead?.createdBy?.name || "Next Media Team",
+      salesStaffEmail: lead?.assignedStaff?.email || "sales@nextmedia.ae",
+      serviceCategory: lead?.servicesRequired || undefined,
+    };
+    setSelectedDeckData(deckData);
+  };
 
   const loadLead = React.useCallback(
     async (silent = false) => {
@@ -317,20 +405,7 @@ export default function LeadDetailPage() {
   // Loading State
   // ---------------------------------------------------------------------------
   if (isLoading) {
-    return (
-      <div className="min-h-[640px] flex flex-col items-center justify-center gap-4">
-        <div className="relative">
-          <div className="w-14 h-14 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shadow-xl shadow-blue-500/10">
-            <RefreshCw className="w-6 h-6 animate-spin text-cyan-400" />
-          </div>
-          <div className="absolute inset-0 rounded-2xl border border-cyan-400/30 animate-ping pointer-events-none opacity-40" />
-        </div>
-        <div className="text-center space-y-1">
-          <h3 className="text-sm font-bold text-white tracking-wide">Loading Lead Intelligence</h3>
-          <p className="text-xs text-slate-400">Synthesizing company dossier, contacts, and audit scores...</p>
-        </div>
-      </div>
-    );
+    return <DetailViewSkeleton />;
   }
 
   // ---------------------------------------------------------------------------
@@ -788,6 +863,23 @@ export default function LeadDetailPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab("proposals")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "proposals"
+              ? "bg-blue-600/15 border border-blue-500/30 text-white shadow-sm"
+              : "text-slate-400 hover:text-white hover:bg-[#0c162b]"
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5 text-purple-400" />
+          <span>Proposals &amp; Quotations</span>
+          {lead.proposals && lead.proposals.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              {lead.proposals.length}
+            </span>
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab("audit")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "audit"
@@ -1131,6 +1223,137 @@ export default function LeadDetailPage() {
                 )}
               </div>
             </>
+          )}
+
+          {/* TAB: PROPOSALS & COMMERCIAL QUOTATIONS */}
+          {(activeTab === "proposals" || activeTab === "overview" || activeTab === "all") && (
+            <div className="p-6 rounded-3xl bg-[#0b1426] border border-[#1b2f56] space-y-5 shadow-xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#162544] gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <span>Commercial Proposals &amp; Quotations</span>
+                      {lead.proposals && lead.proposals.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                          {lead.proposals.length}
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Category-tailored proposals and downloadable agreements
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/client-portal/company-details?leadId=${lead.id}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-purple-600/20 transition-all cursor-pointer self-start sm:self-auto"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Generate Proposal</span>
+                </Link>
+              </div>
+
+              {lead.proposals && lead.proposals.length > 0 ? (
+                <div className="space-y-3">
+                  {lead.proposals.map((proposal) => {
+                    const pkgItem = proposal.items?.find((i) => i.itemType === "PACKAGE") || proposal.items?.[0];
+                    const addonCount = proposal.items?.filter((i) => i.itemType === "ADDON").length || 0;
+
+                    return (
+                      <div
+                        key={proposal.id}
+                        className="p-4 rounded-2xl bg-[#080f1e] border border-[#162544] hover:border-purple-500/40 transition-all space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-xs font-bold text-purple-400 bg-purple-950/60 border border-purple-800/50 px-2.5 py-1 rounded-lg">
+                              {proposal.proposalNumber}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              {new Date(proposal.createdAt).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-300 border border-blue-500/30 uppercase tracking-wide">
+                              {proposal.status || "DRAFT"}
+                            </span>
+                            <span className="text-sm font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-0.5 rounded-lg">
+                              AED {Number(proposal.total).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Items brief */}
+                        <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap bg-[#0c1629] p-2.5 rounded-xl border border-[#182a4d]">
+                          <Package className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="font-semibold text-white">
+                            {pkgItem?.name || "Digital Transformation Solution"}
+                          </span>
+                          {addonCount > 0 && (
+                            <span className="text-slate-400 text-[11px]">
+                              (+ {addonCount} custom add-on{addonCount > 1 ? "s" : ""})
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+                          <button
+                            onClick={() => handleOpenDeck(proposal)}
+                            className="px-3 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            title="Open interactive 24-slide presentation deck"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-purple-400" />
+                            <span>View 24-Slide Deck</span>
+                          </button>
+
+                          <a
+                            href={`http://localhost:4000/api/v1/proposals/${proposal.id}/preview-html`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-[#0f1d35] hover:bg-[#162a4d] border border-[#213761] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            title="Open printable HTML agreement / PDF view"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-sky-400" />
+                            <span>Print / PDF View</span>
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-8 rounded-2xl bg-[#080f1e] border border-dashed border-[#1e345e] text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mx-auto">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-200">
+                      No Proposals Generated Yet
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1 max-w-md mx-auto">
+                      Create a customized, 24-slide proposal deck tailored to this client's category (Website, SEO, Social Media, E-commerce, Video Production, or Marketing).
+                    </p>
+                  </div>
+                  <Link
+                    href={`/client-portal/company-details?leadId=${lead.id}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Create First Proposal for {lead.companyName}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
           )}
 
           {/* TAB 2: DIGITAL & SOCIAL AUDIT */}
@@ -1656,6 +1879,20 @@ export default function LeadDetailPage() {
                 {isDeleting ? "Deleting..." : "Confirm Delete"}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 8. PROPOSAL DECK FULLSCREEN MODAL */}
+      {/* ===================================================================== */}
+      {selectedDeckData && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-fade-in">
+          <div className="relative w-full max-w-7xl h-[92vh] bg-[#071329] rounded-3xl overflow-hidden border border-[#1b2f56] shadow-2xl flex flex-col">
+            <ProposalDeckView
+              data={selectedDeckData}
+              onClose={() => setSelectedDeckData(null)}
+            />
           </div>
         </div>
       )}

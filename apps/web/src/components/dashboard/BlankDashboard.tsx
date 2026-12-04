@@ -29,18 +29,19 @@ import { Badge } from "@/components/ui/Badge";
 
 import { ExecutiveDashboard } from "./ExecutiveDashboard";
 import { SalesStaffDashboard } from "./SalesStaffDashboard";
+import { DashboardSkeleton } from "@/components/ui/Skeleton";
 
 export function BlankDashboard() {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const lastRoleRef = React.useRef(user?.role);
   if (user?.role) {
     lastRoleRef.current = user.role;
   }
   const effectiveRole = user?.role || lastRoleRef.current;
 
-  // If user is logging out or not authenticated, DashboardLayout handles full-screen transition
-  if (!isAuthenticated && !user) {
-    return null;
+  // Modern skeleton while auth status initializes
+  if (isLoading || (!isAuthenticated && !user)) {
+    return <DashboardSkeleton />;
   }
 
   if (effectiveRole === "SALES_STAFF") {

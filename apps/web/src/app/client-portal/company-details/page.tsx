@@ -14,18 +14,24 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useProposalStore, type CompanyDetailsField, DEFAULT_COMPANY_DETAILS } from "@/stores";
+import { fetchLeadById } from "@/lib/leads-api";
+import type { LeadDto } from "@next-digital-crm/shared-types";
 
-export default function ClientCompanyDetailsPage() {
+function CompanyDetailsForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const leadId = searchParams.get("leadId");
 
   // Zustand Store with Zod Schema Validation & LocalStorage Persistence
   const {
     companyDetails,
     setCompanyField,
     setCompanyDetails,
+    setLinkedLeadId,
     validateCompanyDetails,
+    clearAllErrors,
     errors,
     activeRole,
     setActiveRole,
@@ -37,6 +43,47 @@ export default function ClientCompanyDetailsPage() {
     setIsSubmitting,
     setCurrentStep,
   } = useProposalStore();
+
+  const [loadingLead, setLoadingLead] = React.useState(false);
+  const [linkedLeadInfo, setLinkedLeadInfo] = React.useState<LeadDto | null>(null);
+
+  // Automatically fetch & prefill lead fields when leadId is present in query parameters
+  React.useEffect(() => {
+    if (!leadId) return;
+    let isMounted = true;
+    setLoadingLead(true);
+
+    fetchLeadById(leadId)
+      .then((lead) => {
+        if (isMounted && lead) {
+          setLinkedLeadInfo(lead);
+          setLinkedLeadId(lead.id);
+          setCompanyDetails({
+            companyName: lead.companyName || "",
+            contactPerson: lead.contactPerson || "",
+            contactNumber: lead.phone || lead.whatsapp || "",
+            emailAddress: lead.email || "",
+            location: lead.location || "",
+            industry: lead.industry || "",
+            requiredServices: lead.servicesRequired || "",
+            projectDescription: lead.projectDescription || lead.remarks || "",
+            expectedDeliveryDate: lead.expectedDeliveryDate ? lead.expectedDeliveryDate.split("T")[0] : "",
+            additionalNotes: lead.additionalNotes || "",
+          });
+          clearAllErrors();
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load lead details into proposal wizard:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingLead(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [leadId, setCompanyDetails, setLinkedLeadId, clearAllErrors]);
 
   // If fields contain previous hardcoded mock demo data, reset them to empty strings
   React.useEffect(() => {
@@ -300,11 +347,46 @@ export default function ClientCompanyDetailsPage() {
                 isDarkMode ? "text-white" : "text-slate-900"
               }`}
             >
-              Creative New Company Details
+              Create Client Proposal Details
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Enter the company information to create a new client project.
+              Enter the company information to create a new client proposal.
             </p>
+
+            {/* Linked Lead Banner */}
+            {linkedLeadInfo && (
+              <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-sky-950/80 via-[#0a1f3d] to-sky-950/80 border border-sky-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-400/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5 text-sky-400" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded uppercase">
+                        {linkedLeadInfo.customLeadId || "LEAD RECORD"}
+                      </span>
+                      <span className="text-xs font-bold text-white">
+                        {linkedLeadInfo.companyName}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 mt-1">
+                      Data pre-filled from database &bull; Contact: {linkedLeadInfo.contactPerson} ({linkedLeadInfo.phone || linkedLeadInfo.email || "No direct phone"})
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <span className="text-[11px] font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-3 py-1 rounded-xl shadow-sm">
+                    Connected to Lead ✓
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {loadingLead && (
+              <div className="mt-3 text-xs text-sky-400 flex items-center gap-2">
+                <span className="animate-pulse">Loading lead details from database...</span>
+              </div>
+            )}
           </div>
 
           {/* Form */}
@@ -578,5 +660,22 @@ export default function ClientCompanyDetailsPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function ClientCompanyDetailsPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-[#060e1a] flex items-center justify-center text-sky-400">
+          <div className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-full bg-sky-400 animate-ping" />
+            <span className="text-xs font-semibold uppercase tracking-wider">Loading Proposal Wizard...</span>
+          </div>
+        </div>
+      }
+    >
+      <CompanyDetailsForm />
+    </React.Suspense>
   );
 }

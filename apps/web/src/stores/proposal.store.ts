@@ -45,12 +45,14 @@ export interface ProposalState {
   isSaved: boolean;
   savedProposalId: string | null;
   savedProposalNumber: string | null;
+  linkedLeadId: string | null;
   hasHydrated: boolean;
 }
 
 export interface ProposalActions {
   setCompanyField: (field: CompanyDetailsField, value: string) => void;
   setCompanyDetails: (details: Partial<CompanyDetailsFormData>) => void;
+  setLinkedLeadId: (leadId: string | null) => void;
   validateCompanyDetails: () => { isValid: boolean; errors: Partial<Record<CompanyDetailsField, string>> };
   validatePackageSelection: () => { isValid: boolean };
   clearFieldError: (field: CompanyDetailsField) => void;
@@ -89,6 +91,7 @@ export const useProposalStore = create<ProposalStore>()(
       isSaved: false,
       savedProposalId: null,
       savedProposalNumber: null,
+      linkedLeadId: null,
       hasHydrated: false,
 
       setCompanyField: (field, value) => {
@@ -122,6 +125,10 @@ export const useProposalStore = create<ProposalStore>()(
           savedProposalId: null,
           savedProposalNumber: null,
         }));
+      },
+
+      setLinkedLeadId: (linkedLeadId) => {
+        set({ linkedLeadId });
       },
 
       validateCompanyDetails: () => {
@@ -263,6 +270,7 @@ export const useProposalStore = create<ProposalStore>()(
           isSaved: false,
           savedProposalId: null,
           savedProposalNumber: null,
+          linkedLeadId: null,
         }),
 
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
@@ -301,6 +309,7 @@ export const useProposalStore = create<ProposalStore>()(
         isSaved: state.isSaved,
         savedProposalId: state.savedProposalId,
         savedProposalNumber: state.savedProposalNumber,
+        linkedLeadId: state.linkedLeadId,
       }),
 
       onRehydrateStorage: () => (state) => {

@@ -8,8 +8,13 @@ import {
   Maximize2,
   Minimize2,
   Printer,
+  ScrollText,
+  Presentation,
 } from "lucide-react";
-
+import { resolveCategoryTemplate } from "./category-templates";
+import { useTemplateStore } from "@/stores";
+import { TemplateLiveSlidePreview } from "@/components/template-builder/TemplateLiveSlidePreview";
+import { generateDefaultTemplate } from "@/components/template-builder/default-presets";
 
 export interface ProposalDeckData {
   clientName: string;
@@ -39,17 +44,42 @@ interface ProposalDeckViewProps {
   data: ProposalDeckData;
   onClose?: () => void;
   initialMode?: "slides" | "document";
+  embedded?: boolean;
 }
 
 export function ProposalDeckView({
   data,
   onClose,
   initialMode = "document",
+  embedded = false,
 }: ProposalDeckViewProps) {
   const [currentSlide, setCurrentSlide] = React.useState(1);
   const [viewMode, setViewMode] = React.useState<"slides" | "document">(initialMode);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
-  const totalSlides = 24;
+
+  // Check if a custom template exists for this service category in the store
+  const { getTemplateForCategory } = useTemplateStore();
+  const customTemplate = React.useMemo(() => {
+    return getTemplateForCategory(data.serviceCategory);
+  }, [getTemplateForCategory, data.serviceCategory]);
+
+  const activeCustomSections = React.useMemo(() => {
+    if (!customTemplate || !customTemplate.sections) return null;
+    const enabled = customTemplate.sections.filter((s) => s.enabled);
+    return enabled.length > 0 ? enabled : null;
+  }, [customTemplate]);
+
+  const isWebCategory = Boolean(
+    data.serviceCategory?.toLowerCase().includes("web") ||
+    data.serviceCategory?.toLowerCase().includes("site") ||
+    activeCustomSections?.some((s) => s.type.startsWith("web_"))
+  );
+
+  const totalSlides = activeCustomSections
+    ? activeCustomSections.length
+    : isWebCategory
+    ? 5
+    : 24;
 
   const containerRef = React.useRef<HTMLDivElement>(null);
 
@@ -139,60 +169,84 @@ export function ProposalDeckView({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-50 bg-[#030812] text-slate-100 flex flex-col overflow-hidden select-none font-sans"
+      className={
+        embedded
+          ? "relative w-full h-full min-h-[640px] xl:min-h-[720px] bg-[#030812] text-slate-100 flex flex-col overflow-hidden select-none font-sans rounded-3xl border border-[#162f59] shadow-2xl"
+          : "fixed inset-0 z-50 bg-[#030812] text-slate-100 flex flex-col overflow-hidden select-none font-sans"
+      }
     >
       {/* ==================================================================== */}
       {/* TOP CONTROLS & NAVIGATION BAR (HIDDEN IN PRINT)                     */}
       {/* ==================================================================== */}
-      <header className="print:hidden w-full bg-[#061224] border-b border-[#142848] px-4 sm:px-6 py-3 flex items-center justify-between shrink-0 z-30 shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-black text-white text-base tracking-wider">nEXT</span>
-            <span className="text-[#00a3ff] font-bold text-sm">|</span>
-            <span className="text-slate-300 font-semibold text-xs tracking-widest uppercase">
+      {/* ==================================================================== */}
+      {/* TOP CONTROLS & NAVIGATION BAR (HIDDEN IN PRINT)                     */}
+      {/* ==================================================================== */}
+      <header className="print:hidden w-full bg-[#061224] border-b border-[#142848] px-3 sm:px-4 py-2 flex items-center gap-2 shrink-0 z-30 shadow-xl">
+        {/* LEFT: Brand + Proposal Info */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="font-black text-white text-sm tracking-wider leading-none">nEXT</span>
+            <span className="text-[#00a3ff] font-bold text-xs">|</span>
+            <span className="text-slate-300 font-semibold text-[10px] tracking-widest uppercase leading-none">
               befirst
             </span>
           </div>
-          <span className="hidden sm:inline-block text-xs font-medium text-slate-500">|</span>
-          <span className="hidden sm:inline-block text-xs font-semibold text-cyan-400">
-            Proposal #{data.proposalNumber || "PROP-2026-0001"}
+          <span className="text-[10px] font-medium text-slate-600 shrink-0">|</span>
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-cyan-950/80 border border-cyan-800/50 text-[10px] sm:text-[11px] font-bold text-cyan-300 font-mono whitespace-nowrap shrink-0">
+            #{data.proposalNumber || "PROP-2026-0001"}
           </span>
-          <span className="text-xs text-slate-400 truncate max-w-[200px]">
+          <span
+            className="text-[11px] text-slate-400 truncate min-w-0 font-medium block"
+            title={data.companyName}
+          >
             ({data.companyName})
           </span>
         </div>
 
         {/* View mode toggle & Slide Nav */}
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Mode Switcher */}
-          <div className="bg-[#091830] p-1 rounded-xl border border-[#162f59] flex items-center text-xs font-semibold">
+          <div className="bg-[#091830] p-0.5 rounded-xl border border-[#162f59] flex items-center text-xs font-semibold shrink-0">
             <button
               onClick={() => setViewMode("document")}
-              className={`px-3 py-1.5 rounded-lg transition-all ${viewMode === "document"
-                  ? "bg-[#00a3ff] text-white shadow"
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg transition-all ${
+                viewMode === "document"
+                  ? "bg-[#00a3ff] text-white shadow-md shadow-sky-500/20"
                   : "text-slate-400 hover:text-white"
-                }`}
+              }`}
             >
-              All 24 Pages
+              <ScrollText className="w-3.5 h-3.5 shrink-0" />
+              <span className={embedded ? "hidden xl:inline" : "hidden sm:inline"}>Scroll</span>
             </button>
             <button
               onClick={() => setViewMode("slides")}
-              className={`px-3 py-1.5 rounded-lg transition-all ${viewMode === "slides"
-                  ? "bg-[#00a3ff] text-white shadow"
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg transition-all ${
+                viewMode === "slides"
+                  ? "bg-[#00a3ff] text-white shadow-md shadow-sky-500/20"
                   : "text-slate-400 hover:text-white"
-                }`}
+              }`}
             >
-              Slide Mode
+              <Presentation className="w-3.5 h-3.5 shrink-0" />
+              <span className={embedded ? "hidden xl:inline" : "hidden sm:inline"}>Slides</span>
             </button>
           </div>
 
+          {/* Continuous Scroll Indicator (only when enough space is available) */}
+          {!embedded && viewMode === "document" && (
+            <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-800/40 text-[11px] font-semibold text-sky-300 shrink-0">
+              <ScrollText className="w-3 h-3 text-sky-400" />
+              <span>{totalSlides} Pages (Scrollable)</span>
+            </span>
+          )}
+
           {/* Slide Pager (in slide mode) */}
           {viewMode === "slides" && (
-            <div className="flex items-center gap-1.5 bg-[#091830] px-2.5 py-1.5 rounded-xl border border-[#162f59]">
+            <div className="flex items-center gap-1 bg-[#091830] px-2 py-1 rounded-xl border border-[#162f59] shrink-0">
               <button
                 onClick={() => setCurrentSlide((p) => Math.max(1, p - 1))}
                 disabled={currentSlide === 1}
-                className="p-1 hover:text-white disabled:opacity-30 transition"
+                className="p-1 hover:text-white disabled:opacity-30 transition cursor-pointer"
+                title="Previous slide"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -202,7 +256,8 @@ export function ProposalDeckView({
               <button
                 onClick={() => setCurrentSlide((p) => Math.min(totalSlides, p + 1))}
                 disabled={currentSlide === totalSlides}
-                className="p-1 hover:text-white disabled:opacity-30 transition"
+                className="p-1 hover:text-white disabled:opacity-30 transition cursor-pointer"
+                title="Next slide"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -212,16 +267,17 @@ export function ProposalDeckView({
           {/* Print / Download Button */}
           <button
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#00a3ff] to-[#0080e0] hover:from-[#0092e0] hover:to-[#0070c0] text-white font-bold text-xs shadow-md shadow-sky-500/20 transition cursor-pointer"
+            title="Print / Save PDF"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-gradient-to-r from-[#00a3ff] to-[#0080e0] hover:from-[#0092e0] hover:to-[#0070c0] text-white font-bold text-xs shadow-md shadow-sky-500/20 transition cursor-pointer shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Print / Save PDF</span>
+            <span className="hidden lg:inline">Print / Save PDF</span>
           </button>
 
           {/* Fullscreen Toggle */}
           <button
             onClick={toggleFullscreen}
-            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+            className="p-1.5 sm:p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition cursor-pointer shrink-0"
             title="Toggle fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -231,7 +287,7 @@ export function ProposalDeckView({
           {onClose && (
             <button
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-rose-950/60 transition"
+              className="p-1.5 sm:p-2 text-slate-400 hover:text-white rounded-lg hover:bg-rose-950/60 transition cursor-pointer shrink-0"
               title="Close viewer"
             >
               <X className="w-5 h-5 text-rose-400" />
@@ -241,25 +297,52 @@ export function ProposalDeckView({
       </header>
 
       {/* ==================================================================== */}
-      {/* MAIN DOCUMENT VIEWPORT                                              */}
+      {/* MAIN DOCUMENT VIEWPORT (SEAMLESS CONTINUOUS SCROLL)                  */}
       {/* ==================================================================== */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center gap-8 bg-[#040914] print:p-0 print:m-0 print:bg-white print:overflow-visible">
-        {/* Render Slides: either single active slide or all 24 slides */}
+      <main className={`flex-1 overflow-y-auto scroll-smooth ${embedded ? "p-3 sm:p-5" : "p-4 sm:p-8"} flex flex-col items-center gap-6 bg-[#040914] print:p-0 print:m-0 print:bg-white print:overflow-visible`}>
+        {/* Render Slides: either all scrollable slides or single active slide */}
         {Array.from({ length: totalSlides }).map((_, idx) => {
           const slideNumber = idx + 1;
           if (viewMode === "slides" && currentSlide !== slideNumber) {
             return null;
           }
 
+          const isPortrait = isWebCategory;
+
           return (
             <div
               key={slideNumber}
-              className="w-full max-w-[1100px] aspect-[16/9] min-h-[580px] sm:min-h-[620px] rounded-2xl shadow-2xl overflow-hidden relative border border-[#162847] print:border-none print:shadow-none print:rounded-none print:max-w-none print:w-[297mm] print:h-[210mm] print:break-after-page print:m-0 shrink-0 bg-[#071326] transition-all"
+              id={`deck-slide-${slideNumber}`}
+              className={`w-full ${
+                isPortrait
+                  ? "max-w-[780px] aspect-[1/1.414] min-h-[820px] bg-white border-slate-200/20 print:w-[210mm] print:h-[297mm]"
+                  : "max-w-[1100px] aspect-[16/9] min-h-[460px] lg:min-h-[580px] bg-[#071326] border-[#162847] print:w-[297mm] print:h-[210mm]"
+              } overflow-x-hidden ${viewMode === "slides" ? "overflow-y-auto max-h-[84vh]" : "overflow-hidden"} rounded-2xl shadow-2xl relative border hover:border-sky-500/30 print:border-none print:shadow-none print:rounded-none print:max-w-none print:break-after-page print:m-0 shrink-0 transition-all`}
             >
-              <SlideContent slideNumber={slideNumber} data={data} milestone50={milestone50} milestone30={milestone30} milestone20={milestone20} calculatedWorkingDays={calculatedWorkingDays} formattedDate={formattedDate} />
+              {activeCustomSections ? (
+                <TemplateLiveSlidePreview
+                  section={activeCustomSections[idx]}
+                  slideNumber={slideNumber}
+                  totalSlides={totalSlides}
+                  sampleData={data}
+                  categoryName={data.serviceCategory}
+                  hideControls={true}
+                />
+              ) : (
+                <SlideContent
+                  slideNumber={slideNumber}
+                  data={data}
+                  milestone50={milestone50}
+                  milestone30={milestone30}
+                  milestone20={milestone20}
+                  calculatedWorkingDays={calculatedWorkingDays}
+                  formattedDate={formattedDate}
+                  isWebCategory={isWebCategory}
+                />
+              )}
 
               {/* Slide Number Badge (Hidden in print) */}
-              <div className="absolute bottom-2 right-4 text-[10px] font-mono font-bold text-slate-500/80 print:hidden pointer-events-none">
+              <div className="absolute bottom-3 right-4 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md border border-slate-700/60 text-[10px] font-mono font-bold text-slate-300 shadow-md print:hidden pointer-events-none">
                 Page {slideNumber} of {totalSlides}
               </div>
             </div>
@@ -316,6 +399,7 @@ interface SlideContentProps {
   milestone20: string;
   calculatedWorkingDays: string;
   formattedDate: string;
+  isWebCategory?: boolean;
 }
 
 function SlideContent({
@@ -326,7 +410,28 @@ function SlideContent({
   milestone20,
   calculatedWorkingDays,
   formattedDate,
+  isWebCategory,
 }: SlideContentProps) {
+  if (isWebCategory) {
+    const webTemplate = generateDefaultTemplate("web-default", "Website Development");
+    const sec = webTemplate.sections[slideNumber - 1] || webTemplate.sections[0];
+    return (
+      <TemplateLiveSlidePreview
+        section={sec}
+        slideNumber={slideNumber}
+        totalSlides={5}
+        sampleData={data}
+        categoryName={data.serviceCategory}
+        hideControls={true}
+      />
+    );
+  }
+
+  const template = React.useMemo(
+    () => resolveCategoryTemplate(data.serviceCategory, data.packageName),
+    [data.serviceCategory, data.packageName]
+  );
+
   switch (slideNumber) {
     // -------------------------------------------------------------------------
     // SLIDE 1: COVER
@@ -336,36 +441,41 @@ function SlideContent({
         <div className="w-full h-full bg-gradient-to-br from-[#051124] via-[#081836] to-[#040e1e] p-8 sm:p-14 flex flex-col justify-between relative overflow-hidden text-white">
           <div className="absolute top-0 right-0 w-[55%] h-full bg-radial-gradient from-sky-500/10 via-transparent to-transparent pointer-events-none" />
 
-          {/* Top Logo */}
-          <div className="flex items-center gap-3">
-            <span className="text-2xl font-black tracking-widest text-white">nEXT</span>
-            <span className="text-2xl text-[#00a3ff] font-light">|</span>
-            <span className="text-sm font-extrabold tracking-[0.25em] text-slate-300 uppercase">
-              befirst
-            </span>
-          </div>
-          <div className="text-[10px] tracking-[0.2em] font-semibold text-slate-400 uppercase -mt-4">
-            BRANDING | MARKETING MEDIA &amp; PRODUCTION
+          {/* Top Logo & Branding Header */}
+          <div className="flex flex-col gap-1 z-10 shrink-0">
+            <div className="flex items-center gap-3">
+              <span className="text-2xl sm:text-3xl font-black tracking-widest text-white">nEXT</span>
+              <span className="text-2xl text-[#00a3ff] font-light">|</span>
+              <span className="text-xs sm:text-sm font-extrabold tracking-[0.25em] text-slate-300 uppercase">
+                befirst
+              </span>
+            </div>
+            <div className="text-[10px] tracking-[0.22em] font-semibold text-sky-400 uppercase">
+              Branding | Marketing Media &amp; Production
+            </div>
           </div>
 
           {/* Main Title Banner & Visual Layout */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center my-auto">
-            <div className="md:col-span-7 space-y-4">
-              <h1 className="text-3xl sm:text-5xl font-black uppercase text-sky-400 tracking-tight leading-tight">
-                A DIVISION OF <br />
-                <span className="text-white">BEFIRST MEDIA</span> <br />
-                <span className="text-sky-300">PRODUCTIONS</span>
+            <div className="md:col-span-7 xl:col-span-8 space-y-3">
+              <h1 className="font-black uppercase tracking-tight leading-tight">
+                <span className="block text-xs sm:text-sm font-extrabold tracking-[0.25em] text-sky-400 mb-1.5">
+                  A DIVISION OF
+                </span>
+                <span className="block text-lg sm:text-xl md:text-2xl lg:text-[1.65rem] xl:text-[1.95rem] font-black text-white whitespace-nowrap">
+                  BEFIRST MEDIA <span className="text-sky-300">PRODUCTIONS</span>
+                </span>
               </h1>
-              <div className="pt-2">
-                <span className="text-sm sm:text-lg italic font-medium text-sky-400">
-                  — {data.serviceCategory ? `${data.serviceCategory.toLowerCase()} proposal` : "website development proposal"}
+              <div className="pt-1">
+                <span className="text-xs sm:text-sm xl:text-base italic font-semibold text-sky-400/90 block">
+                  — {template.coverTagline.toLowerCase()}
                 </span>
               </div>
             </div>
 
             {/* Laptop 3D Mockup Graphic representation */}
-            <div className="md:col-span-5 flex justify-center">
-              <div className="relative w-full max-w-[340px] aspect-[4/3] bg-gradient-to-br from-[#0c244d] to-[#051329] rounded-2xl border border-sky-400/40 p-4 shadow-[0_0_35px_rgba(0,163,255,0.25)] flex flex-col justify-between">
+            <div className="md:col-span-5 xl:col-span-4 flex justify-center">
+              <div className="relative w-full max-w-[300px] xl:max-w-[320px] aspect-[4/3] bg-gradient-to-br from-[#0c244d] to-[#051329] rounded-2xl border border-sky-400/40 p-4 shadow-[0_0_35px_rgba(0,163,255,0.25)] flex flex-col justify-between">
                 <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
                   <div className="flex gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
@@ -373,7 +483,7 @@ function SlideContent({
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                   </div>
                   <span className="text-[9px] font-mono text-sky-300 uppercase font-bold">
-                    NEXT-GEN PORTAL
+                    {template.badgeText}
                   </span>
                 </div>
                 <div className="my-auto text-center space-y-2 py-4">
@@ -416,6 +526,7 @@ function SlideContent({
             {[
               { label: "Prepared For", value: data.clientName },
               { label: "Company", value: data.companyName },
+              { label: "Category & Service", value: template.categoryName },
               { label: "Selected Package", value: data.packageName },
               {
                 label: "Investment:",
@@ -426,7 +537,6 @@ function SlideContent({
                 highlight: true,
               },
               { label: "Proposal Date:", value: formattedDate },
-              { label: "Proposal No.:", value: data.proposalNumber || "#PROP-2026-0001" },
             ].map((row, i) => (
               <div
                 key={i}
@@ -437,10 +547,11 @@ function SlideContent({
                 </span>
                 <span className="text-sky-400 font-bold mr-3">:</span>
                 <span
-                  className={`text-xs font-semibold truncate ${row.highlight
+                  className={`text-xs font-semibold truncate ${
+                    row.highlight
                       ? "text-sky-300 font-mono font-bold text-sm tracking-tight"
                       : "text-slate-100"
-                    }`}
+                  }`}
                 >
                   {row.value}
                 </span>
@@ -451,12 +562,10 @@ function SlideContent({
           {/* Standard Intro Box */}
           <div className="max-w-3xl mx-auto w-full text-center space-y-1.5 pt-2">
             <h4 className="text-xs sm:text-sm font-extrabold text-sky-400 tracking-wider uppercase">
-              SHORT STANDARD INTRODUCTION:
+              {template.categoryName.toUpperCase()} INTRODUCTION:
             </h4>
             <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed font-normal">
-              A professional website development solution designed to establish a strong digital
-              presence, present your business professionally, and provide a seamless experience for
-              your customers.
+              {template.introText}
             </p>
           </div>
         </div>
@@ -495,19 +604,36 @@ function SlideContent({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-8 text-xs font-semibold">
                 {[
                   "Website Design & Development",
-                  "Digital Marketing",
-                  "Social Media Management",
-                  "Branding & Creative Design",
-                  "Video Production",
-                  "Photography & Videography",
-                  "SEO",
-                  "Business Digital Solutions",
-                ].map((s, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
-                    <span>{s}</span>
-                  </div>
-                ))}
+                  "Digital Marketing & Performance Ads",
+                  "Social Media Management & Branding",
+                  "E-Commerce & Digital Storefronts",
+                  "Cinematic Video Production",
+                  "Photography & Drone Videography",
+                  "Search Engine Optimization (SEO)",
+                  "Custom Enterprise Web Applications",
+                ].map((s, idx) => {
+                  const isActiveCategory =
+                    template.categoryName.toLowerCase().includes(s.toLowerCase().slice(0, 6)) ||
+                    s.toLowerCase().includes(template.slug);
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex items-center gap-2.5 p-1.5 rounded-lg transition-all ${
+                        isActiveCategory
+                          ? "bg-sky-500/25 border border-sky-400/40 text-sky-200"
+                          : "text-slate-200"
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${isActiveCategory ? "bg-sky-300 ring-2 ring-sky-400/50" : "bg-sky-400"}`} />
+                      <span>{s}</span>
+                      {isActiveCategory && (
+                        <span className="text-[9px] font-bold bg-sky-400/30 text-sky-200 px-1.5 py-0.5 rounded ml-auto uppercase font-mono">
+                          Active Scope
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -527,25 +653,25 @@ function SlideContent({
         <div className="w-full h-full bg-[#08152c] text-white p-8 sm:p-12 flex flex-col justify-between">
           <div>
             <span className="text-xs font-extrabold text-sky-400 tracking-widest uppercase">
-              | Understanding Your Requirement
+              | {template.targetExperience}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center my-auto">
             {/* Left Mockup Graphic */}
             <div className="md:col-span-5 flex justify-center">
-              <div className="w-full max-w-[320px] aspect-[4/3] bg-[#0c1f3d] rounded-2xl border border-sky-500/40 p-4 shadow-xl space-y-3">
+              <div className="w-full max-w-[320px] aspect-[4/3] bg-[#0c1f3d] rounded-2xl border border-sky-500/40 p-4 shadow-xl space-y-3 flex flex-col justify-between">
                 <div className="flex items-center gap-1.5 pb-2 border-b border-sky-500/20">
                   <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
-                  <span className="text-[10px] font-bold text-slate-300">Target Digital Experience</span>
+                  <span className="text-[10px] font-bold text-slate-300">{template.badgeText}</span>
                 </div>
-                <div className="text-center py-4 space-y-1">
+                <div className="text-center py-2 space-y-1">
                   <h4 className="text-base font-black text-sky-300 uppercase">{data.packageName}</h4>
                   <p className="text-[11px] text-slate-300">Custom tailored for {data.companyName}</p>
                 </div>
                 <div className="bg-[#071326] p-2 rounded-lg text-[10px] text-slate-400 flex justify-between">
-                  <span>Industry:</span>
-                  <span className="font-semibold text-slate-200">{data.industry || "General"}</span>
+                  <span>Category:</span>
+                  <span className="font-semibold text-slate-200">{template.categoryName}</span>
                 </div>
               </div>
             </div>
@@ -553,27 +679,19 @@ function SlideContent({
             {/* Right Overview Points */}
             <div className="md:col-span-7 space-y-3">
               <h2 className="text-2xl sm:text-3xl font-black uppercase text-sky-400 tracking-tight">
-                PROJECT OVERVIEW
+                {template.projectOverviewTitle}
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                Based on the selected package, Next Media will design and develop a professional website for:
+                {template.projectOverviewDesc}
               </p>
               <div className="bg-gradient-to-r from-[#0b2752] to-[#071d3d] border border-sky-400/50 rounded-xl px-4 py-2 font-black text-sm text-white">
                 Client: {data.companyName}
               </div>
 
               <div className="pt-2">
-                <h4 className="text-xs font-bold text-slate-200 mb-2">The website will be developed to:</h4>
+                <h4 className="text-xs font-bold text-slate-200 mb-2">Key Objectives &amp; Strategic Deliverables:</h4>
                 <div className="space-y-1.5 text-xs text-slate-300">
-                  {[
-                    "Establish a professional online presence",
-                    "Present the company's services/products",
-                    "Improve customer experience",
-                    "Generate enquiries and leads",
-                    "Provide mobile-friendly access",
-                    "Build trust and credibility",
-                    "Support the client's digital growth",
-                  ].map((item, idx) => (
+                  {template.projectObjectives.map((item, idx) => (
                     <div key={idx} className="flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
                       <span>{item}</span>
@@ -585,7 +703,7 @@ function SlideContent({
           </div>
 
           <div className="text-right text-[10px] text-slate-500 font-medium border-t border-[#12284c] pt-2">
-            Next Media Solutions
+            Next Media Solutions &bull; {template.categoryName}
           </div>
         </div>
       );
@@ -598,11 +716,11 @@ function SlideContent({
         <div className="w-full h-full bg-slate-50 text-slate-900 p-8 sm:p-12 flex flex-col justify-between">
           <div className="text-center space-y-3">
             <h2 className="text-2xl sm:text-3xl font-black text-[#0066cc] uppercase tracking-tight">
-              PROJECT APPROACH
+              {template.methodologyTitle}
             </h2>
             {/* Step Chevron */}
             <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-              {["Plan", "Design", "Develop", "Test", "Launch"].map((step, idx, arr) => (
+              {template.methodologySteps.map((step, idx, arr) => (
                 <React.Fragment key={idx}>
                   <div className="px-5 py-2 rounded-xl bg-[#0b2752] text-white text-xs font-black shadow-md">
                     {step}
@@ -612,28 +730,47 @@ function SlideContent({
               ))}
             </div>
             <p className="text-xs text-slate-600 font-medium pt-1">
-              The project will be executed according to the selected website package and the approved scope of work.
+              {template.methodologyDesc}
             </p>
           </div>
 
           {/* Dynamic CRM Generated Page Box */}
           <div className="max-w-2xl mx-auto w-full text-center space-y-3 my-auto">
             <div className="text-xs font-extrabold text-[#0066cc] uppercase tracking-wider">
-              | Selected Package &amp; Scope of Work
+              | Selected Package &amp; Scope of Work: {template.categoryName}
             </div>
             <div className="text-[11px] font-black tracking-widest uppercase text-slate-500">
-              THIS IS THE DYNAMIC CRM-GENERATED PROPOSAL
+              OFFICIAL CRM-GENERATED PROPOSAL QUOTATION
             </div>
 
-            <div className="bg-[#0b2752] text-white rounded-2xl py-3 px-6 shadow-xl border border-sky-800">
-              <span className="text-xl sm:text-2xl font-black tracking-wide uppercase">
+            <div className="bg-[#0b2752] text-white rounded-2xl py-3 px-6 shadow-xl border border-sky-800 space-y-1">
+              <span className="text-xl sm:text-2xl font-black tracking-wide uppercase block">
                 {data.packageName}
+              </span>
+              <span className="text-xs font-mono text-sky-300 block">
+                Base Package: AED {data.packagePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
+            {data.selectedAddons && data.selectedAddons.length > 0 && (
+              <div className="bg-sky-50 border border-sky-200 rounded-xl p-2 text-xs text-sky-950 space-y-1">
+                <span className="font-bold text-[10px] uppercase tracking-wider text-sky-800 block">
+                  Included Add-on Modules ({data.selectedAddons.length}):
+                </span>
+                <div className="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto">
+                  {data.selectedAddons.map((a, i) => (
+                    <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-sky-300 text-[10px] font-semibold text-slate-800">
+                      <span>{a.name}</span>
+                      <strong className="text-sky-700 font-mono">AED {a.price.toLocaleString()}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="pt-2 space-y-2">
               <span className="text-xs font-black text-slate-700 uppercase tracking-widest block">
-                PACKAGE INVESTMENT
+                TOTAL INVESTMENT (INC. VAT)
               </span>
               <div className="bg-[#0b2752] text-sky-400 rounded-2xl py-3 px-6 shadow-xl border border-sky-800">
                 <span className="text-xl sm:text-2xl font-black font-mono tracking-tight">
@@ -653,38 +790,38 @@ function SlideContent({
     // -------------------------------------------------------------------------
     // SLIDE 6: SCOPE OF WORK (DYNAMIC MATRIX)
     // -------------------------------------------------------------------------
-    case 6:
+    case 6: {
+      const scopeItems = React.useMemo(() => {
+        const base = [...template.scopeColumns];
+        if (data.packageFeatures && data.packageFeatures.length > 0) {
+          data.packageFeatures.slice(0, 4).forEach((feat) => {
+            if (!base.some((b) => b.name.toLowerCase() === feat.toLowerCase())) {
+              base.splice(2, 0, { name: feat, status: "✓ Included" });
+            }
+          });
+        }
+        return base.slice(0, 11);
+      }, [template, data.packageFeatures]);
+
       return (
         <div className="w-full h-full bg-[#08152c] text-white p-8 sm:p-12 flex flex-col justify-between">
           <div className="text-center space-y-1">
             <h2 className="text-2xl sm:text-3xl font-black uppercase text-sky-400 tracking-tight">
-              SCOPE OF WORK
+              SCOPE OF WORK &amp; DELIVERABLES
             </h2>
             <p className="text-xs text-slate-300">
-              The following services and features are included in the selected package:
+              The following services and deliverables are included in the selected {template.categoryName} package:
             </p>
           </div>
 
           {/* Scope Table */}
           <div className="max-w-3xl mx-auto w-full my-auto overflow-hidden rounded-2xl border border-sky-500/40 shadow-2xl bg-[#0a1b38]">
             <div className="grid grid-cols-12 bg-gradient-to-r from-[#0c2854] to-[#071b3b] p-3 text-xs font-black text-sky-300 border-b border-sky-500/30 uppercase tracking-wider">
-              <div className="col-span-8">SCOPE</div>
-              <div className="col-span-4 text-center">INCLUDED</div>
+              <div className="col-span-8">SCOPE DELIVERABLE</div>
+              <div className="col-span-4 text-center">INCLUDED STATUS</div>
             </div>
             <div className="divide-y divide-sky-500/15 text-xs">
-              {[
-                { name: "Website Design", status: "✓ Included" },
-                { name: "Responsive Development", status: "✓ Included" },
-                { name: "Pages / Structure", status: data.packageFeatures[0] || "Custom Pages Included" },
-                { name: "Admin / CMS Module", status: "Included" },
-                { name: "Contact & Enquiry Form", status: "Included" },
-                { name: "WhatsApp & Social Links", status: "Included" },
-                { name: "Basic SEO Setup", status: "Included" },
-                { name: "Domain & DNS Setup", status: "Included" },
-                { name: "Cloud Hosting Deployment", status: "Included" },
-                { name: "SSL Certificate (HTTPS)", status: "Included" },
-                { name: "Post-Launch Warranty", status: "30 Days Basic Support" },
-              ].map((row, idx) => (
+              {scopeItems.map((row, idx) => (
                 <div key={idx} className="grid grid-cols-12 p-2 px-4 items-center hover:bg-sky-500/5 transition">
                   <div className="col-span-8 font-medium text-slate-200">{row.name}</div>
                   <div className="col-span-4 text-center font-bold text-sky-400">{row.status}</div>
@@ -694,13 +831,14 @@ function SlideContent({
           </div>
 
           <div className="text-center text-[10px] text-slate-400 border-t border-[#12284c] pt-2">
-            Package: {data.packageName} — All core deliverables included
+            Package: {data.packageName} &bull; All core {template.categoryName} deliverables included
           </div>
         </div>
       );
+    }
 
     // -------------------------------------------------------------------------
-    // SLIDE 7: INCLUDED PAGES
+    // SLIDE 7: INCLUDED PAGES / CORE ASSETS
     // -------------------------------------------------------------------------
     case 7:
       return (
@@ -708,23 +846,16 @@ function SlideContent({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center my-auto">
             <div className="md:col-span-7 space-y-4">
               <h2 className="text-3xl font-black uppercase text-sky-400 tracking-tight">
-                INCLUDED PAGES
+                {template.includedDeliverablesTitle}
               </h2>
               <p className="text-xs text-sky-300 font-semibold uppercase tracking-wider">
-                [CRM automatically inserts package-specific pages]
+                {template.includedDeliverablesSubtitle}
               </p>
 
               <div className="space-y-2 pt-2">
-                <span className="text-xs font-bold text-slate-200 block">Deliverables list:</span>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {[
-                    "• Home Page",
-                    "• About Us",
-                    "• Services / Offerings",
-                    "• Service Details",
-                    "• Contact Us",
-                    "• Blog / Updates",
-                  ].map((p, idx) => (
+                <span className="text-xs font-bold text-slate-200 block">Deliverables breakdown for {data.packageName}:</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {template.includedDeliverables.map((p, idx) => (
                     <div key={idx} className="bg-[#0c1f3d] border border-sky-500/20 rounded-lg p-2 font-medium text-slate-200">
                       {p}
                     </div>
@@ -733,7 +864,7 @@ function SlideContent({
               </div>
 
               <p className="text-[11px] text-slate-400 pt-2 leading-relaxed">
-                This page is completely dynamic according to the selected package ({data.packageName}).
+                This schedule is completely tailored to the selected package ({data.packageName}) and category ({template.categoryName}).
               </p>
             </div>
 
@@ -741,21 +872,21 @@ function SlideContent({
             <div className="md:col-span-5 flex justify-center">
               <div className="w-full max-w-[300px] aspect-[4/3] bg-gradient-to-br from-[#0c2652] to-[#071938] rounded-2xl border-2 border-sky-400/50 p-4 shadow-2xl flex flex-col justify-between text-center">
                 <span className="text-[10px] font-bold text-sky-300 uppercase tracking-wider">
-                  Interactive Preview
+                  {template.badgeText}
                 </span>
                 <div className="py-4 space-y-2">
                   <h4 className="text-sm font-black text-white">{data.companyName}</h4>
-                  <p className="text-[10px] text-slate-300">Modern Bespoke Web Layout</p>
+                  <p className="text-[10px] text-slate-300">{template.targetExperience}</p>
                 </div>
                 <div className="bg-[#051126] p-2 rounded-lg text-[9px] text-slate-400">
-                  Fully Responsive on Mobile &amp; Desktop
+                  Fully Customized for {data.industry || "Commercial Growth"}
                 </div>
               </div>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-500 border-t border-[#132c54] pt-2">
-            <span>Next Media Digital Solutions</span>
+            <span>Next Media Digital Solutions &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -769,23 +900,16 @@ function SlideContent({
         <div className="w-full h-full bg-slate-50 text-slate-900 p-8 sm:p-12 flex flex-col justify-between">
           <div>
             <span className="text-xs font-extrabold text-[#0066cc] tracking-widest uppercase">
-              | Development &amp; Delivery
+              | Execution &amp; Quality Process
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-[#0066cc] uppercase tracking-tight mt-1">
-              DEVELOPMENT PROCESS
+              DELIVERY PROCESS
             </h2>
           </div>
 
           {/* 6 Step Bento Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 my-auto">
-            {[
-              { num: "01.", title: "Requirement & Planning", desc: "Understanding the business, target audience and website requirements." },
-              { num: "02.", title: "UI/UX Design", desc: "Creating the website structure and visual design according to the client's brand." },
-              { num: "03.", title: "Development", desc: "Converting the approved design into a functional responsive website." },
-              { num: "04.", title: "Testing", desc: "Testing the website across major browsers, devices and screen sizes." },
-              { num: "05.", title: "Final Review", desc: "Client review and final corrections within the agreed scope." },
-              { num: "06.", title: "Launch", desc: "Deployment of the completed website after final approval and payment." },
-            ].map((step, idx) => (
+            {template.processStages6.map((step, idx) => (
               <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="text-2xl font-black text-sky-500 font-mono">{step.num}</span>
@@ -801,7 +925,7 @@ function SlideContent({
           </div>
 
           <div className="flex justify-between items-center text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            <span>Stage-wise Quality Assurance</span>
+            <span>Stage-wise Quality Assurance &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -828,25 +952,25 @@ function SlideContent({
                 <div className="bg-[#0c1f3d] border border-sky-500/20 rounded-xl p-4 space-y-2 text-xs text-slate-300">
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                    <span>Confirmation of the project</span>
+                    <span>Confirmation of the proposal &amp; quotation</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                    <span>Initial payment</span>
+                    <span>Initial project milestone payment (50%)</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                    <span>Receipt of required content/materials</span>
+                    <span>Receipt of required client materials &amp; credentials</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                    <span>Required approvals</span>
+                    <span>Required project milestone approvals</span>
                   </div>
                 </div>
               </div>
 
               <p className="text-[11px] text-slate-400 italic">
-                Client-side delays in providing content or approvals may affect the delivery timeline.
+                {template.timelineDesc}
               </p>
             </div>
 
@@ -855,7 +979,7 @@ function SlideContent({
               <div className="w-[200px] aspect-[9/16] bg-[#051124] rounded-3xl border-4 border-slate-700 p-3 shadow-2xl flex flex-col justify-between text-center">
                 <div className="w-16 h-3 bg-slate-800 rounded-full mx-auto" />
                 <div className="space-y-2 py-4">
-                  <span className="text-[9px] font-bold text-sky-400 uppercase">Speed &amp; Delivery</span>
+                  <span className="text-[9px] font-bold text-sky-400 uppercase">{template.badgeText}</span>
                   <h4 className="text-xs font-black text-white">{data.companyName}</h4>
                   <div className="text-[10px] font-mono font-bold text-sky-300">
                     Target: {data.expectedDeliveryDate ? new Date(data.expectedDeliveryDate).toLocaleDateString() : "Scheduled"}
@@ -867,7 +991,7 @@ function SlideContent({
           </div>
 
           <div className="text-right text-[10px] text-slate-500 border-t border-[#12284c] pt-2">
-            Next Media Timeline Engine
+            Next Media Timeline Engine &bull; {template.categoryName}
           </div>
         </div>
       );
@@ -888,19 +1012,12 @@ function SlideContent({
           </div>
 
           <div className="space-y-4 my-auto max-w-3xl mx-auto w-full">
-            <p className="text-xs font-bold text-slate-700">The client is responsible for providing:</p>
+            <p className="text-xs font-bold text-slate-700">
+              The client is responsible for providing the following {template.categoryName.toLowerCase()} assets:
+            </p>
             <div className="bg-[#0b2752] text-white rounded-2xl p-5 shadow-lg">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6 text-xs font-medium">
-                {[
-                  "Company information",
-                  "Product/service information",
-                  "Logo and branding materials",
-                  "Contact details",
-                  "Website content",
-                  "Required documents",
-                  "Images/videos",
-                  "Necessary approvals",
-                ].map((item, idx) => (
+                {template.clientResponsibilities.map((item, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                     <span>{item}</span>
@@ -914,15 +1031,15 @@ function SlideContent({
             </p>
 
             <div className="pt-2">
-              <h3 className="text-xl font-black text-[#0066cc] uppercase tracking-tight">REVISIONS</h3>
+              <h3 className="text-xl font-black text-[#0066cc] uppercase tracking-tight">REVISIONS POLICY</h3>
               <p className="text-xs text-slate-700 leading-relaxed mt-1 font-medium">
-                The selected package includes 2-3 rounds of revisions. Revisions must remain within the approved project scope. Additional changes, pages or functionality may be charged separately.
+                The selected {data.packageName} package includes 2-3 rounds of revisions within the agreed scope. Additional changes or new deliverables outside scope may be quoted separately.
               </p>
             </div>
           </div>
 
           <div className="text-[10px] text-slate-400 border-t border-slate-200 pt-2 flex justify-between">
-            <span>Next Media Terms of Service</span>
+            <span>Next Media Terms of Service &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -944,21 +1061,10 @@ function SlideContent({
               </p>
 
               <div className="space-y-2 pt-2">
-                <span className="text-xs font-black text-slate-700 uppercase">Examples:</span>
+                <span className="text-xs font-black text-slate-700 uppercase">Optional Enhancements:</span>
                 <div className="bg-[#0b2752] text-white rounded-2xl p-5 shadow-lg">
                   <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs font-medium">
-                    {[
-                      "• E-commerce",
-                      "• Additional pages",
-                      "• Payment gateway",
-                      "• Additional languages",
-                      "• Booking system",
-                      "• Advanced SEO",
-                      "• Custom CRM integration",
-                      "• Custom dashboards",
-                      "• API integration",
-                      "• Custom Animations",
-                    ].map((item, idx) => (
+                    {template.additionalRequirements.map((item, idx) => (
                       <div key={idx}>{item}</div>
                     ))}
                   </div>
@@ -1001,32 +1107,45 @@ function SlideContent({
             {/* Left: Investment & Payment Terms */}
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-black text-[#0066cc] uppercase tracking-tight">
-                INVESTMENT &amp; <br /> PAYMENT TERMS
+                INVESTMENT &amp; PAYMENT TERMS
               </h2>
               <div className="bg-[#0b2752] text-white rounded-xl p-3 text-center shadow-md">
-                <span className="text-xs text-slate-300 block font-bold">Total Project Cost</span>
+                <span className="text-xs text-slate-300 block font-bold">Total Project Investment</span>
                 <span className="text-xl font-black font-mono text-sky-400">
                   AED {data.grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
+              {data.selectedAddons && data.selectedAddons.length > 0 && (
+                <div className="bg-slate-100 rounded-lg p-2 text-[11px] text-slate-700 space-y-1">
+                  <div className="flex justify-between font-bold text-slate-800">
+                    <span>Selected Package ({data.packageName}):</span>
+                    <span>AED {data.packagePrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between text-sky-700">
+                    <span>Add-ons ({data.selectedAddons.length} items):</span>
+                    <span>+AED {data.selectedAddons.reduce((s, a) => s + a.price, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5 text-xs text-slate-800 font-semibold pt-1">
-                <span className="text-xs font-bold text-slate-900 uppercase block mb-2">Payment Schedule:</span>
+                <span className="text-xs font-bold text-slate-900 uppercase block mb-2">Commercial Schedule:</span>
                 <div className="flex justify-between border-b border-slate-200 pb-1">
                   <span>50% — Project Confirmation:</span>
                   <span className="font-mono text-sky-700 font-bold">AED {milestone50}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 pb-1">
-                  <span>30% — Development Milestone:</span>
+                  <span>30% — Milestone Review:</span>
                   <span className="font-mono text-sky-700 font-bold">AED {milestone30}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 pb-1">
-                  <span>20% — Final Delivery:</span>
+                  <span>20% — Final Delivery &amp; Handover:</span>
                   <span className="font-mono text-sky-700 font-bold">AED {milestone20}</span>
                 </div>
               </div>
               <p className="text-[10px] text-slate-500 italic">
-                Payment terms may vary according to the selected package or agreed quotation.
+                Terms apply according to the approved quotation and selected {template.categoryName} package.
               </p>
             </div>
 
@@ -1037,29 +1156,29 @@ function SlideContent({
                   OWNERSHIP &amp; HANDOVER
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed font-medium mt-1">
-                  Upon receipt of the complete project payment, the agreed website deliverables will be handed over to the client.
+                  Upon receipt of the full payment, the agreed {template.categoryName.toLowerCase()} deliverables will be fully handed over to the client.
                 </p>
                 <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
-                  Third-party software, plugins, APIs, hosting services, stock assets and other licensed materials remain subject to their respective terms and licences.
+                  Third-party platforms, APIs, software, and stock assets remain subject to their respective terms and licenses.
                 </p>
               </div>
 
               <div className="pt-2">
                 <h3 className="text-lg font-black text-[#0066cc] uppercase tracking-tight">
-                  SUPPORT
+                  {template.supportScopeTitle}
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed font-medium mt-1">
-                  Next Media will provide 30 days basic technical support after website delivery, according to the selected package.
+                  {template.supportScopeDesc}
                 </p>
                 <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
-                  New features, additional pages and changes outside the agreed scope are not included in standard support.
+                  New capabilities, extra deliverables, and out-of-scope modifications can be added under a separate agreement.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            <span>Official Commercial Terms</span>
+            <span>Official Commercial Terms &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -1088,18 +1207,18 @@ function SlideContent({
 
               <div className="bg-[#0b2752] text-white rounded-2xl p-5 shadow-lg space-y-2.5 text-xs font-medium">
                 <div className="grid grid-cols-2 gap-3">
-                  <div>• Selected website package: {data.packageName}</div>
-                  <div>• Project Timeline</div>
-                  <div>• Scope of work &amp; deliverables</div>
-                  <div>• Revision policy</div>
+                  <div>• Selected package: {data.packageName}</div>
+                  <div>• Service: {template.categoryName}</div>
+                  <div>• Project Scope &amp; deliverables</div>
+                  <div>• Revisions policy</div>
                   <div>• Project investment: AED {data.grandTotal.toLocaleString()}</div>
-                  <div>• Project terms and conditions</div>
-                  <div>• Payment terms: 50% / 30% / 20%</div>
+                  <div>• Terms &amp; conditions</div>
+                  <div>• Commercial milestones: 50% / 30% / 20%</div>
                 </div>
               </div>
 
               <p className="text-xs text-slate-600 font-medium leading-relaxed pt-2">
-                This proposal, together with the approved quotation, forms the basis of the website development agreement between {data.companyName} and Next Media.
+                This proposal, together with the approved quotation, forms the basis of the {template.categoryName.toLowerCase()} agreement between {data.companyName} and Next Media.
               </p>
             </div>
 
@@ -1109,7 +1228,7 @@ function SlideContent({
                 <span className="text-[10px] font-bold text-sky-400 uppercase">Agreement Snapshot</span>
                 <div className="py-2 space-y-1">
                   <h4 className="text-sm font-black text-white">{data.companyName}</h4>
-                  <p className="text-[11px] text-slate-300">Package: {data.packageName}</p>
+                  <p className="text-[11px] text-slate-300">{template.categoryName}</p>
                 </div>
                 <div className="text-[10px] text-sky-300 font-mono">
                   AED {data.grandTotal.toLocaleString()} Total
@@ -1119,7 +1238,7 @@ function SlideContent({
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            <span>Binding Proposal Framework</span>
+            <span>Binding Proposal Framework &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -1132,47 +1251,40 @@ function SlideContent({
       return (
         <div className="w-full h-full bg-slate-50 text-slate-900 p-8 sm:p-12 flex flex-col justify-between">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-auto">
-            {/* Left: Technologies */}
+            {/* Left: Technologies / Hardware / Software */}
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-black text-[#0066cc] uppercase tracking-tight">
-                POSSIBLE TECHNOLOGIES INCLUDE:
+                {template.technologiesTitle}
               </h2>
               <div className="bg-[#0b2752] text-white rounded-2xl p-5 shadow-lg space-y-2 text-xs font-medium">
-                <div>• React / Next.js</div>
-                <div>• Node.js</div>
-                <div>• PostgreSQL / MongoDB / SQL database</div>
-                <div>• CMS solutions where applicable</div>
-                <div>• HTML5 / CSS3 / JavaScript</div>
-                <div>• Responsive web technologies</div>
-                <div>• Cloud / server hosting</div>
+                {template.technologies.map((t, idx) => (
+                  <div key={idx}>{t}</div>
+                ))}
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                The final technology stack will be selected by Next Media based on the project&apos;s technical requirements.
+                The final tools and platforms will be selected by Next Media based on the specific project requirements.
               </p>
             </div>
 
-            {/* Right: Content */}
+            {/* Right: Content & Assets */}
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-black text-[#0066cc] uppercase tracking-tight">
-                CONTENT
+                CONTENT &amp; ASSETS
               </h2>
-              <p className="text-xs font-bold text-slate-700">The client will provide the required:</p>
+              <p className="text-xs font-bold text-slate-700">The client will provide the required project assets:</p>
               <div className="bg-[#0b2752] text-white rounded-2xl p-5 shadow-lg space-y-1.5 text-xs font-medium">
-                <div>• Company information</div>
-                <div>• Logo and brand assets</div>
-                <div>• Images &amp; Media assets</div>
-                <div>• Service/product information</div>
-                <div>• Contact details</div>
-                <div>• Existing documents &amp; Legal content</div>
+                {template.contentRequirements.map((c, idx) => (
+                  <div key={idx}>{c}</div>
+                ))}
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                Next Media may assist with formatting and arranging the supplied content. Professional copywriting and media shoots are quoted separately if not in package.
+                Next Media assists with formatting and arranging client-supplied content.
               </p>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            <span>Next Media Modern Tech Stack</span>
+            <span>Next Media Technology &amp; Tooling Suite</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -1185,68 +1297,45 @@ function SlideContent({
       return (
         <div className="w-full h-full bg-[#08152c] text-white p-8 sm:p-12 flex flex-col justify-between">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-auto">
-            {/* Left: SEO & Performance */}
+            {/* Left: Performance */}
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-black uppercase text-sky-400 tracking-tight">
-                SEO &amp; PERFORMANCE
+                {template.performanceStandardsTitle}
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                The website will be developed with basic SEO-friendly practices, including:
+                {template.performanceStandardsDesc}
               </p>
               <div className="bg-[#0c1f3d] border border-sky-500/30 rounded-2xl p-5 space-y-2 text-xs font-medium text-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>On-Page SEO Meta tags &amp; titles</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>Mobile-first responsive optimization</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>Image compression &amp; Fast load speed</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>XML Sitemap &amp; Robots.txt structure</span>
-                </div>
+                {template.performanceStandards.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
-              <p className="text-[11px] text-slate-400 italic">
-                Advanced SEO campaigns, backlink building and paid advertising are separate services unless included in the quotation.
-              </p>
             </div>
 
-            {/* Right: Domain & Hosting */}
+            {/* Right: Infrastructure & Setup */}
             <div className="space-y-4">
               <h2 className="text-xl sm:text-2xl font-black uppercase text-sky-400 tracking-tight">
-                DOMAIN &amp; HOSTING
+                {template.infrastructureTitle}
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                Domain and hosting can be provided or managed by Next Media based on the selected package.
+                {template.infrastructureDesc}
               </p>
               <div className="bg-[#0c1f3d] border border-sky-500/30 rounded-2xl p-5 space-y-2 text-xs font-medium text-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>Domain registration / DNS configuration</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>High-performance Cloud website hosting</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>SSL security certificate setup (HTTPS)</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  <span>Business email configuration assistance</span>
-                </div>
+                {template.infrastructureItems.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-500 border-t border-[#12284c] pt-2">
-            <span>Next Media Infrastructure</span>
+            <span>Next Media Quality &amp; Infrastructure Standards</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -1260,22 +1349,13 @@ function SlideContent({
         <div className="w-full h-full bg-[#08152c] text-white p-8 sm:p-12 flex flex-col justify-between">
           <div className="text-center">
             <h2 className="text-2xl sm:text-3xl font-black uppercase text-sky-400 tracking-tight">
-              PROJECT PROCESS
+              PROJECT PROCESS STAGES
             </h2>
           </div>
 
           {/* 8 Bento Grid Stages */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-auto">
-            {[
-              { stage: "STAGE 01", title: "DISCOVERY", desc: "Understanding the client's business, requirements, target audience and objectives." },
-              { stage: "STAGE 02", title: "PLANNING", desc: "Finalising website structure, sitemap and functionality." },
-              { stage: "STAGE 03", title: "UI/UX DESIGN", desc: "Creating the visual design and user experience." },
-              { stage: "STAGE 04", title: "CLIENT APPROVAL", desc: "Client reviews and approves the proposed design." },
-              { stage: "STAGE 05", title: "DEVELOPMENT", desc: "Approved designs are converted into a functional website." },
-              { stage: "STAGE 06", title: "TESTING", desc: "Testing across major browsers, screen sizes and website functions." },
-              { stage: "STAGE 07", title: "FINAL REVIEW", desc: "Client reviews the completed website and provides final feedback." },
-              { stage: "STAGE 08", title: "LAUNCH", desc: "Website deployment and handover after completion of the agreed requirements." },
-            ].map((st, idx) => (
+            {template.processStages8.map((st, idx) => (
               <div key={idx} className="bg-[#0b244d] rounded-xl border border-sky-500/30 p-3 flex flex-col justify-between shadow-md">
                 <div>
                   <span className="text-[10px] font-black text-sky-400 block tracking-wider font-mono">
@@ -1293,7 +1373,7 @@ function SlideContent({
           </div>
 
           <div className="text-center text-[10px] text-slate-500 border-t border-[#12284c] pt-2">
-            Structured End-to-End Implementation
+            Structured End-to-End Implementation &bull; {template.categoryName}
           </div>
         </div>
       );
@@ -1313,7 +1393,7 @@ function SlideContent({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center my-auto">
             <div className="md:col-span-7 space-y-4">
               <div className="space-y-1">
-                <span className="text-xs font-black text-slate-700 uppercase">Estimated development period:</span>
+                <span className="text-xs font-black text-slate-700 uppercase">Estimated execution period:</span>
                 <div className="bg-[#0b2752] text-white rounded-xl p-3.5 text-center shadow-lg font-mono font-black text-base text-sky-400">
                   {calculatedWorkingDays}
                 </div>
@@ -1322,15 +1402,15 @@ function SlideContent({
               <div className="space-y-2 pt-2">
                 <h4 className="text-xs font-bold text-slate-800">The timeline will begin after:</h4>
                 <div className="bg-[#0b2752] text-white rounded-xl p-4 space-y-2 text-xs font-medium">
-                  <div>1. Agreement confirmation</div>
-                  <div>2. Initial payment (50%)</div>
-                  <div>3. Receipt of required content/materials</div>
-                  <div>4. Confirmation of project requirements</div>
+                  <div>1. Proposal confirmation &amp; signoff</div>
+                  <div>2. Initial commercial payment (50%)</div>
+                  <div>3. Receipt of required assets / credentials</div>
+                  <div>4. Confirmation of technical specifications</div>
                 </div>
               </div>
 
               <p className="text-[11px] text-slate-500 italic leading-relaxed">
-                Delays in receiving content, approvals or feedback from the client may affect the delivery schedule.
+                Delays in receiving materials, feedback, or approvals from the client may adjust the delivery schedule.
               </p>
             </div>
 
@@ -1340,7 +1420,7 @@ function SlideContent({
                 <span className="text-[10px] font-bold text-sky-400 uppercase">Agile Timeline</span>
                 <div className="py-2">
                   <h4 className="text-sm font-black text-white">{data.companyName}</h4>
-                  <p className="text-[11px] text-slate-300">Fast delivery execution</p>
+                  <p className="text-[11px] text-slate-300">{template.categoryName}</p>
                 </div>
                 <div className="text-[10px] text-sky-300 font-mono">
                   {calculatedWorkingDays}
@@ -1366,23 +1446,23 @@ function SlideContent({
             <h2 className="text-2xl sm:text-3xl font-black text-[#0066cc] uppercase tracking-tight">
               PAYMENT TERMS
             </h2>
-            <span className="text-xs font-bold text-slate-600 block">Recommended payment structure:</span>
+            <span className="text-xs font-bold text-slate-600 block">Commercial payment structure:</span>
 
             {/* 3 Payment Columns */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-[#0b2752] text-white p-4 rounded-xl shadow-md text-center space-y-1">
                 <span className="text-2xl font-black font-mono text-sky-400 block">50%</span>
-                <p className="text-[11px] text-slate-300">Project Confirmation Required before starting the project.</p>
+                <p className="text-[11px] text-slate-300">Project Confirmation Required before starting work.</p>
                 <span className="text-xs font-mono font-bold text-sky-300 block pt-1">AED {milestone50}</span>
               </div>
               <div className="bg-[#0b2752] text-white p-4 rounded-xl shadow-md text-center space-y-1">
                 <span className="text-2xl font-black font-mono text-sky-400 block">30%</span>
-                <p className="text-[11px] text-slate-300">Design &amp; Development Stage Payable after design approval milestone.</p>
+                <p className="text-[11px] text-slate-300">Milestone Review Payable after milestone presentation.</p>
                 <span className="text-xs font-mono font-bold text-sky-300 block pt-1">AED {milestone30}</span>
               </div>
               <div className="bg-[#0b2752] text-white p-4 rounded-xl shadow-md text-center space-y-1">
                 <span className="text-2xl font-black font-mono text-sky-400 block">20%</span>
-                <p className="text-[11px] text-slate-300">Final Delivery Payable before final website launch and handover.</p>
+                <p className="text-[11px] text-slate-300">Final Delivery Payable before final launch and handover.</p>
                 <span className="text-xs font-mono font-bold text-sky-300 block pt-1">AED {milestone20}</span>
               </div>
             </div>
@@ -1401,7 +1481,7 @@ function SlideContent({
                 <div>• Make payments according to the agreed schedule</div>
                 <div>• Provide timely feedback</div>
                 <div>• Provide access credentials where required</div>
-                <div>• Review submitted designs</div>
+                <div>• Review submitted deliverables</div>
               </div>
             </div>
           </div>
@@ -1430,37 +1510,31 @@ function SlideContent({
               </p>
               <div className="bg-[#0c1f3d] border border-sky-500/20 rounded-xl p-4 text-xs font-medium space-y-1 text-slate-200">
                 <span className="text-sky-300 font-bold block mb-1">Examples include:</span>
-                <div>• Additional pages &amp; Custom dashboards</div>
-                <div>• E-commerce &amp; Payment gateway integration</div>
-                <div>• Booking systems &amp; CRM integration</div>
-                <div>• API integrations &amp; Custom micro-animations</div>
-                <div>• Additional languages &amp; Mobile applications</div>
+                {template.additionalRequirements.slice(0, 5).map((ex, idx) => (
+                  <div key={idx}>{ex}</div>
+                ))}
               </div>
             </div>
 
             {/* Maintenance & Support */}
             <div className="space-y-3">
               <h2 className="text-xl sm:text-2xl font-black uppercase text-sky-400 tracking-tight">
-                MAINTENANCE &amp; SUPPORT
+                {template.supportScopeTitle}
               </h2>
               <p className="text-xs text-slate-300 font-medium leading-relaxed">
-                After website delivery, Next Media will provide 30 days of basic technical support for issues related to the delivered website.
+                {template.supportScopeDesc}
               </p>
               <div className="bg-[#0c1f3d] border border-sky-500/20 rounded-xl p-4 text-xs font-medium space-y-1 text-slate-300">
-                <span className="text-sky-300 font-bold block mb-1">Support does not include:</span>
-                <div>• New features &amp; New pages</div>
-                <div>• Major design changes</div>
-                <div>• Third-party service problems &amp; Client errors</div>
-                <div>• Hosting/server issues outside Next Media&apos;s control</div>
+                <span className="text-sky-300 font-bold block mb-1">Scope excludes:</span>
+                {template.supportExclusions.map((ex, idx) => (
+                  <div key={idx}>{ex}</div>
+                ))}
               </div>
-              <p className="text-[11px] text-slate-400 italic">
-                Monthly website maintenance can be provided under a separate agreement.
-              </p>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-500 border-t border-[#12284c] pt-2">
-            <span>Next Media Support SLA</span>
+            <span>Next Media Support SLA &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>
@@ -1479,13 +1553,13 @@ function SlideContent({
                   OWNERSHIP &amp; HANDOVER
                 </h2>
                 <p className="text-xs text-slate-700 leading-relaxed font-medium mt-1">
-                  Upon receipt of the full project payment, the client will receive the agreed website deliverables.
+                  Upon receipt of the full project payment, the client will receive all agreed {template.categoryName.toLowerCase()} deliverables.
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                  Third-party software, plugins, stock images, fonts, APIs and other licensed materials remain subject to their respective licence terms.
+                  Third-party platforms, APIs, software, fonts, and licensed materials remain subject to their respective licence terms.
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                  Next Media may retain the right to display the completed project in its portfolio unless the client requests otherwise in writing.
+                  Next Media retains the right to display the completed work in its corporate portfolio unless requested otherwise in writing.
                 </p>
               </div>
 
@@ -1494,10 +1568,7 @@ function SlideContent({
                   CONFIDENTIALITY
                 </h2>
                 <p className="text-xs text-slate-700 leading-relaxed font-medium mt-1">
-                  Both parties agree to maintain confidentiality regarding confidential business information, credentials, documents, data and materials exchanged during the project.
-                </p>
-                <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                  Neither party shall disclose confidential information to third parties without appropriate authorisation, except where required by law.
+                  Both parties agree to maintain confidentiality regarding business information, credentials, documents, and data exchanged during the project.
                 </p>
               </div>
             </div>
@@ -1572,50 +1643,44 @@ function SlideContent({
       return (
         <div className="w-full h-full bg-slate-50 text-slate-900 p-8 sm:p-12 flex flex-col justify-between">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-auto">
-            {/* Website Security */}
+            {/* Security */}
             <div className="space-y-3">
               <h2 className="text-xl sm:text-2xl font-black text-[#0066cc] uppercase tracking-tight">
-                WEBSITE SECURITY
+                {template.securityTitle}
               </h2>
               <p className="text-xs text-slate-700 font-medium">
-                Next Media will follow reasonable development and security practices during website development.
+                {template.securityDesc}
               </p>
               <div className="space-y-1 text-xs text-slate-700">
-                <span className="font-bold text-slate-800 block">However, Next Media cannot guarantee protection against every possible:</span>
                 <div className="bg-[#0b2752] text-white rounded-xl p-4 space-y-1 text-xs font-medium">
-                  <div>• Cyberattack &amp; Server failure</div>
-                  <div>• Third-party vulnerability &amp; Malware infection</div>
-                  <div>• Hosting failure &amp; External service interruption</div>
+                  {template.securityPoints.map((pt, idx) => (
+                    <div key={idx}>{pt}</div>
+                  ))}
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Regular backups and maintenance are recommended after launch.
-              </p>
             </div>
 
             {/* Third Party Services */}
             <div className="space-y-3">
               <h2 className="text-xl sm:text-2xl font-black text-[#0066cc] uppercase tracking-tight">
-                THIRD PARTY SERVICES
+                THIRD PARTY PLATFORMS &amp; SERVICES
               </h2>
               <p className="text-xs text-slate-700 font-medium">
-                Third-party services such as:
+                Third-party tools and services:
               </p>
               <div className="bg-[#0b2752] text-white rounded-xl p-4 text-xs font-medium space-y-1">
-                <div>• Payment gateways &amp; APIs</div>
-                <div>• Hosting providers &amp; Plugins</div>
-                <div>• Google services &amp; Stock media</div>
-                <div>• WhatsApp &amp; Premium software</div>
-                <div>• Email services</div>
+                {template.thirdPartyServices.map((tp, idx) => (
+                  <div key={idx}>{tp}</div>
+                ))}
               </div>
               <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
-                May have their own charges, policies and service limitations. Such charges are the responsibility of the client unless specifically included in this proposal.
+                Third-party subscription or platform costs are the responsibility of the client unless specifically included in the proposal quotation.
               </p>
             </div>
           </div>
 
           <div className="flex justify-between text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            <span>Next Media Security Standard</span>
+            <span>Next Media Standards &bull; {template.categoryName}</span>
             <span>www.nextmedia.ae</span>
           </div>
         </div>

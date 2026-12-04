@@ -737,35 +737,35 @@ export function SalesReport() {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-separate border-spacing-0 text-xs min-w-[900px]">
               <thead>
                 <tr className="border-b border-[#14233e] text-slate-400">
-                  <th className="py-2.5 px-3 font-semibold w-8">#</th>
-                  <th className="py-2.5 px-3 font-semibold">Date</th>
-                  <th className="py-2.5 px-3 font-semibold">Client Name</th>
-                  <th className="py-2.5 px-3 font-semibold">Category</th>
-                  <th className="py-2.5 px-3 font-semibold">Package / Service</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Amount (AED)</th>
-                  <th className="py-2.5 px-3 font-semibold text-center">Status</th>
-                  <th className="py-2.5 px-3 font-semibold text-center">Payment Status</th>
-                  <th className="py-2.5 px-3 font-semibold text-center w-8"></th>
+                  <th className="py-2.5 px-3 font-semibold w-8 whitespace-nowrap border-b border-[#14233e] bg-[#091224]">#</th>
+                  <th className="py-2.5 px-3 font-semibold whitespace-nowrap min-w-[100px] border-b border-[#14233e] bg-[#091224]">Date</th>
+                  <th className="py-2.5 px-3 font-semibold whitespace-nowrap min-w-[160px] border-b border-[#14233e] bg-[#091224]">Client Name</th>
+                  <th className="py-2.5 px-3 font-semibold whitespace-nowrap min-w-[120px] border-b border-[#14233e] bg-[#091224]">Category</th>
+                  <th className="py-2.5 px-3 font-semibold whitespace-nowrap min-w-[160px] border-b border-[#14233e] bg-[#091224]">Package / Service</th>
+                  <th className="py-2.5 px-3 font-semibold text-right whitespace-nowrap min-w-[110px] border-b border-[#14233e] bg-[#091224]">Amount (AED)</th>
+                  <th className="py-2.5 px-3 font-semibold text-center whitespace-nowrap min-w-[90px] border-b border-[#14233e] bg-[#091224]">Status</th>
+                  <th className="py-2.5 px-3 font-semibold text-center whitespace-nowrap min-w-[110px] border-b border-[#14233e] bg-[#091224]">Payment Status</th>
+                  <th className="py-2.5 px-3 font-semibold text-center w-12 min-w-[48px] sticky right-0 z-30 bg-[#091224] border-b border-[#14233e] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#14233e]">
                 {filteredSales.slice((currentPage - 1) * 10, currentPage * 10).map((row) => (
-                  <tr key={row.id} className="hover:bg-[#0c182e]/50 transition-colors">
-                    <td className="py-3 px-3 text-slate-400 font-medium">{row.id}</td>
-                    <td className="py-3 px-3 text-slate-300 whitespace-nowrap">{row.date}</td>
-                    <td className="py-3 px-3 font-semibold text-white whitespace-nowrap">
+                  <tr key={row.id} className="hover:bg-[#0c182e]/50 transition-colors group">
+                    <td className="py-3 px-3 text-slate-400 font-medium whitespace-nowrap border-b border-[#14233e]">{row.id}</td>
+                    <td className="py-3 px-3 text-slate-300 whitespace-nowrap border-b border-[#14233e]">{row.date}</td>
+                    <td className="py-3 px-3 font-semibold text-white whitespace-nowrap border-b border-[#14233e]">
                       {row.clientName}
                     </td>
-                    <td className="py-3 px-3 text-slate-300">{row.category}</td>
-                    <td className="py-3 px-3 text-slate-300">{row.packageService}</td>
-                    <td className="py-3 px-3 text-right font-bold text-white whitespace-nowrap">
+                    <td className="py-3 px-3 text-slate-300 whitespace-nowrap border-b border-[#14233e]">{row.category}</td>
+                    <td className="py-3 px-3 text-slate-300 whitespace-nowrap border-b border-[#14233e]">{row.packageService}</td>
+                    <td className="py-3 px-3 text-right font-bold text-white whitespace-nowrap border-b border-[#14233e]">
                       {row.amount.toLocaleString()}
                     </td>
                     {/* Status Pill */}
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <td className="py-3 px-3 text-center whitespace-nowrap border-b border-[#14233e]">
                       {row.status === "Won" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/70 border border-emerald-500/40 text-emerald-300">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -786,7 +786,7 @@ export function SalesReport() {
                       )}
                     </td>
                     {/* Payment Status Pill */}
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <td className="py-3 px-3 text-center whitespace-nowrap border-b border-[#14233e]">
                       {row.paymentStatus === "Paid" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/70 border border-emerald-500/40 text-emerald-300">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -812,7 +812,7 @@ export function SalesReport() {
                       )}
                     </td>
                     {/* Actions button */}
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-3 px-3 text-center whitespace-nowrap w-12 min-w-[48px] sticky right-0 z-20 bg-[#091224] group-hover:bg-[#0c182e] border-b border-[#14233e] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors">
                       <button
                         className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-[#121f38] transition-colors"
                         title="Actions"

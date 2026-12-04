@@ -87,6 +87,7 @@ export async function updateCategory(
     hasAddons?: boolean;
     status?: boolean;
     sortOrder?: number;
+    templateHtml?: string | null;
   }>,
 ): Promise<ServiceCategory> {
   const res = await apiClient<ServiceCategory>(`/service-categories/${id}`, {
@@ -254,6 +255,7 @@ export async function fetchPackageFeatures(packageId: string): Promise<PackageFe
 // ─── Proposal Persistence ───────────────────────────────────────────────────
 
 export interface SaveClientProposalPayload {
+  leadId?: string;
   companyDetails: {
     companyName: string;
     contactPerson: string;

@@ -41,6 +41,7 @@ import { LeadFormModal } from "@/components/leads/LeadFormModal";
 import { ConvertLeadModal } from "@/components/leads/ConvertLeadModal";
 import { ImportLeadsModal } from "@/components/leads/ImportLeadsModal";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { Skeleton, StatCardsSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import {
@@ -265,6 +266,9 @@ export default function LeadManagementPage() {
   const [pageSize, setPageSize] = React.useState<number>(10);
   const [totalCount, setTotalCount] = React.useState<number>(0);
   const [totalPages, setTotalPages] = React.useState<number>(1);
+
+  // Role check
+  const isStaff = user?.role === "SALES_STAFF";
 
   // Modals State
   const [isAddEditOpen, setIsAddEditOpen] = React.useState<boolean>(false);
@@ -723,11 +727,15 @@ export default function LeadManagementPage() {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Lead Management
             </h1>
-            {user?.role === "SUPER_ADMIN" && (
+            {user?.role === "SUPER_ADMIN" ? (
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                 Super Admin Mode
               </span>
-            )}
+            ) : user?.role === "SALES_STAFF" ? (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                Staff Leads Pipeline
+              </span>
+            ) : null}
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
             Dashboard <span className="text-slate-600 font-medium">&gt;</span> Lead Management
@@ -761,77 +769,84 @@ export default function LeadManagementPage() {
             Add New Lead
           </button>
 
-          {/* Import Leads button */}
-          <div className="relative">
-            <button
-              onClick={() => setIsImportOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
-            >
-              <span>Import Leads</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-          </div>
-
-          {/* More options menu */}
-          <div className="relative">
-            <Tooltip content="Export & Options" position="bottom">
+          {/* Import Leads button - Visible to Super Admin / Admin */}
+          {!isStaff && (
+            <div className="relative">
               <button
-                onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
-                className="p-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white transition-colors cursor-pointer"
-                aria-label="More options"
+                onClick={() => setIsImportOpen(true)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
               >
-                <MoreVertical className="w-4 h-4" />
+                <span>Import Leads</span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
               </button>
-            </Tooltip>
+            </div>
+          )}
 
-            {moreOptionsOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0b1426] border border-[#182a4a] shadow-2xl py-1.5 z-40 text-xs text-slate-300">
+          {/* More options menu (3 dots) - Visible to Super Admin / Admin */}
+          {!isStaff && (
+            <div className="relative">
+              <Tooltip content="Export & Options" position="bottom">
                 <button
-                  onClick={() => {
-                    setMoreOptionsOpen(false);
-                    const csvContent =
-                      "data:text/csv;charset=utf-8," +
-                      [
-                        "Company,Contact Person,Lead ID,Phone,Email,Source,Assigned To,Status,Priority,Last Follow-up,Next Follow-up",
-                        ...leads.map(
-                          (l) =>
-                            `"${l.companyName}","${l.contactPerson}","${l.leadId}","${l.phone}","${l.email}","${l.source}","${l.assignedTo.name}","${l.status}","${l.priority}","${l.lastFollowUp.date}","${l.nextFollowUp}"`
-                        ),
-                      ].join("\n");
-                    const encodedUri = encodeURI(csvContent);
-                    const link = document.createElement("a");
-                    link.setAttribute("href", encodedUri);
-                    link.setAttribute("download", `NextCRM_Leads_${new Date().toISOString().split("T")[0]}.csv`);
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    toast.success("Export Complete", "Leads exported to CSV.");
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
+                  onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
+                  className="p-2 rounded-lg bg-[#0b1424] hover:bg-[#121f38] border border-[#182846] text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  aria-label="More options"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Export to CSV
+                  <MoreVertical className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => {
-                    setMoreOptionsOpen(false);
-                    window.print();
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Print Report
-                </button>
-              </div>
-            )}
-          </div>
+              </Tooltip>
+
+              {moreOptionsOpen && (
+                <div className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0b1426] border border-[#182a4a] shadow-2xl py-1.5 z-40 text-xs text-slate-300">
+                  <button
+                    onClick={() => {
+                      setMoreOptionsOpen(false);
+                      const csvContent =
+                        "data:text/csv;charset=utf-8," +
+                        [
+                          "Company,Contact Person,Lead ID,Phone,Email,Source,Assigned To,Status,Priority,Last Follow-up,Next Follow-up",
+                          ...leads.map(
+                            (l) =>
+                              `"${l.companyName}","${l.contactPerson}","${l.leadId}","${l.phone}","${l.email}","${l.source}","${l.assignedTo.name}","${l.status}","${l.priority}","${l.lastFollowUp.date}","${l.nextFollowUp}"`
+                          ),
+                        ].join("\n");
+                      const encodedUri = encodeURI(csvContent);
+                      const link = document.createElement("a");
+                      link.setAttribute("href", encodedUri);
+                      link.setAttribute("download", `NextCRM_Leads_${new Date().toISOString().split("T")[0]}.csv`);
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      toast.success("Export Complete", "Leads exported to CSV.");
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export to CSV
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMoreOptionsOpen(false);
+                      window.print();
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Report
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
       {/* -------------------------------------------------------------------- */}
       {/* 6 Top Metric / KPI Cards (Live from API) */}
       {/* -------------------------------------------------------------------- */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      {isLoading && leads.length === 0 ? (
+        <StatCardsSkeleton count={6} />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {/* Card 1: Total Leads */}
         <div className="bg-[#0a1220] border border-[#15233c] rounded-xl p-3.5 flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-400 flex items-center justify-center shrink-0">
@@ -946,6 +961,7 @@ export default function LeadManagementPage() {
           </div>
         </div>
       </div>
+    )}
 
       {/* -------------------------------------------------------------------- */}
       {/* 9-Segment Horizontal Chevron Process / Pipeline Funnel Ribbon */}
@@ -1100,25 +1116,27 @@ export default function LeadManagementPage() {
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
-          {/* Staff Dropdown */}
-          <div className="relative">
-            <select
-              value={staffFilter}
-              onChange={(e) => {
-                setStaffFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
-            >
-              <option value="All Staff">All Staff</option>
-              {staffList.map((st) => (
-                <option key={st.id} value={st.name}>
-                  {st.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+          {/* Staff Dropdown - only for admin/superadmin */}
+          {user?.role !== "SALES_STAFF" && (
+            <div className="relative">
+              <select
+                value={staffFilter}
+                onChange={(e) => {
+                  setStaffFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="appearance-none bg-[#0a1222] border border-[#162544] hover:border-[#22375e] text-xs text-slate-300 rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-blue-500 cursor-pointer"
+              >
+                <option value="All Staff">All Staff</option>
+                {staffList.map((st) => (
+                  <option key={st.id} value={st.name}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          )}
         </div>
 
         {/* Right: Reset Filters Button */}
@@ -1258,48 +1276,48 @@ export default function LeadManagementPage() {
             <tbody className="divide-y divide-[#101c31] text-xs">
               {isLoading && leads.length === 0 ? (
                 Array.from({ length: 6 }).map((_, skIdx) => (
-                  <tr key={`sk-${skIdx}`} className="animate-pulse border-b border-[#101c31]">
+                  <tr key={`sk-${skIdx}`} className="border-b border-[#101c31]">
                     <td className="py-2.5 px-2 text-center sticky left-0 z-20 bg-[#060c18] border-b border-[#101c31] w-10 min-w-[40px] max-w-[40px]">
-                      <div className="w-3.5 h-3.5 bg-slate-800/80 rounded mx-auto" />
+                      <Skeleton className="w-3.5 h-3.5 rounded mx-auto" />
                     </td>
                     <td className="py-2.5 px-2 text-center sticky left-[40px] z-20 bg-[#060c18] border-b border-[#101c31] w-9 min-w-[36px] max-w-[36px]">
-                      <div className="w-4 h-3 bg-slate-800/80 rounded mx-auto" />
+                      <Skeleton className="w-4 h-3 rounded mx-auto" />
                     </td>
                     <td className="py-2.5 px-3 sticky left-[76px] z-20 bg-[#060c18] border-b border-[#101c31] border-r border-[#15243f] shadow-[4px_0_12px_-2px_rgba(0,0,0,0.5)] min-w-[200px] w-[200px]">
-                      <div className="w-28 h-3.5 bg-slate-800 rounded mb-1" />
-                      <div className="w-20 h-2.5 bg-slate-800/60 rounded" />
+                      <Skeleton className="h-3.5 w-28 rounded mb-1.5" />
+                      <Skeleton className="h-2.5 w-20 rounded opacity-60" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-16 h-3.5 bg-slate-800/80 rounded" />
+                      <Skeleton className="h-3.5 w-16 rounded" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-24 h-3 bg-slate-800/80 rounded mb-1" />
-                      <div className="w-28 h-2.5 bg-slate-800/60 rounded" />
+                      <Skeleton className="h-3 w-24 rounded mb-1" />
+                      <Skeleton className="h-2.5 w-28 rounded opacity-60" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-16 h-4 bg-slate-800/80 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-20 h-4 bg-slate-800/80 rounded-full" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-16 h-4 bg-slate-800/80 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-12 h-4 bg-slate-800/80 rounded" />
+                      <Skeleton className="h-4 w-12 rounded" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-16 h-3 bg-slate-800/80 rounded" />
+                      <Skeleton className="h-3.5 w-16 rounded" />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[#101c31]">
-                      <div className="w-16 h-3 bg-slate-800/80 rounded" />
+                      <Skeleton className="h-3.5 w-16 rounded" />
                     </td>
                     <td className="py-2.5 px-3 text-center sticky right-0 z-20 bg-[#060c18] border-b border-[#101c31] border-l border-[#15243f] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] min-w-[155px] w-[155px]">
                       <div className="flex items-center justify-center gap-1.5">
-                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
-                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
-                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
-                        <div className="w-6 h-6 bg-slate-800/80 rounded-lg" />
+                        <Skeleton className="w-6 h-6 rounded-lg" />
+                        <Skeleton className="w-6 h-6 rounded-lg" />
+                        <Skeleton className="w-6 h-6 rounded-lg" />
+                        <Skeleton className="w-6 h-6 rounded-lg" />
                       </div>
                     </td>
                   </tr>
@@ -1383,13 +1401,15 @@ export default function LeadManagementPage() {
                             <span>Add Your First Lead</span>
                           </button>
 
-                          <button
-                            onClick={() => setIsImportOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c1628] hover:bg-[#121f38] border border-[#1b2b48] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Import CSV</span>
-                          </button>
+                          {!isStaff && (
+                            <button
+                              onClick={() => setIsImportOpen(true)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c1628] hover:bg-[#121f38] border border-[#1b2b48] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Import CSV</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -1732,15 +1752,17 @@ export default function LeadManagementPage() {
         }}
       />
 
-      <ImportLeadsModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImportComplete={(count) => {
-          toast.success("Import Successful", `Imported ${count} leads.`);
-          loadLeads();
-          loadStats();
-        }}
-      />
+      {!isStaff && (
+        <ImportLeadsModal
+          isOpen={isImportOpen}
+          onClose={() => setIsImportOpen(false)}
+          onImportComplete={(count) => {
+            toast.success("Import Successful", `Imported ${count} leads.`);
+            loadLeads();
+            loadStats();
+          }}
+        />
+      )}
     </div>
   );
 }

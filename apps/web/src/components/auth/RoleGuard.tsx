@@ -6,6 +6,7 @@ import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { DashboardSkeleton } from "@/components/ui/Skeleton";
 
 interface RoleGuardProps {
   children: ReactNode;
@@ -20,9 +21,11 @@ export function RoleGuard({
   requiredPermission,
   fallback,
 }: RoleGuardProps) {
-  const { user, hasPermission } = useAuth();
+  const { user, hasPermission, isLoading } = useAuth();
 
-  if (!user) return null;
+  if (isLoading || !user) {
+    return <DashboardSkeleton />;
+  }
 
   const roleAllowed = !allowedRoles || allowedRoles.includes(user.role);
   const permissionAllowed = !requiredPermission || hasPermission(requiredPermission);

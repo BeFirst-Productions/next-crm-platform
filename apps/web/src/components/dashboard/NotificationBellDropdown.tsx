@@ -31,6 +31,7 @@ import {
 } from "@/lib/notifications-api";
 import { DeleteConfirmationModal } from "@/components/ui/DeleteConfirmationModal";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { NotificationListSkeleton } from "@/components/ui/Skeleton";
 import type { NotificationDto, NotificationType } from "@next-digital-crm/shared-types";
 
 function formatTimeAgo(dateString: string): string {
@@ -404,10 +405,7 @@ export function NotificationBellDropdown() {
               className="flex-1 bg-[#091122] overflow-y-auto divide-y divide-[#13223b] custom-scrollbar min-h-[160px] max-h-[420px]"
             >
               {isLoading ? (
-                <div className="py-14 text-center text-slate-400 text-xs">
-                  <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-2.5" />
-                  <span>Loading alerts...</span>
-                </div>
+                <NotificationListSkeleton count={4} />
               ) : items.length === 0 ? (
                 <div className="py-12 px-4 text-center">
                   <div className="w-12 h-12 rounded-2xl bg-[#0f1d38] border border-[#1a2f58] flex items-center justify-center text-slate-400 mx-auto mb-3 shadow-inner">

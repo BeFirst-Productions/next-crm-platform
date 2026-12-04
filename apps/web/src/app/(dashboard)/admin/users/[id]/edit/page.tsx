@@ -3,9 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { CreateUserFormCard, InitialUserFormValues } from "@/components/admin/CreateUserFormCard";
 import { apiClient } from "@/lib/api-client";
+import { FormSkeleton } from "@/components/ui/Skeleton";
 
 export default function EditUserPage() {
   const params = useParams();
@@ -105,10 +106,7 @@ export default function EditUserPage() {
       {/* 2. MAIN USER EDIT CARD CONTAINER */}
       {/* -------------------------------------------------------------------- */}
       {isLoading ? (
-        <div className="w-full h-80 rounded-3xl bg-[#07101f] border border-[#14233e] flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-[#00c0f0] animate-spin" />
-          <p className="text-xs text-slate-400">Loading user profile details...</p>
-        </div>
+        <FormSkeleton title="Loading User Profile..." fields={6} />
       ) : error ? (
         <div className="w-full p-8 rounded-3xl bg-[#07101f] border border-rose-500/30 text-center space-y-3">
           <p className="text-sm text-rose-400 font-semibold">{error}</p>

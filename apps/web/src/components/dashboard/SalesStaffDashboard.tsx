@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { UserSession } from "@/types/auth.types";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { StaffLeadsModule } from "@/components/leads/StaffLeadsModule";
 
 interface SalesStaffDashboardProps {
   user?: UserSession | null;
@@ -560,7 +561,14 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
       </div>
 
       {/* -------------------------------------------------------------------- */}
-      {/* ROW 3: PROPOSALS FILTER BAR */}
+      {/* ROW 3: STAFF LEADS MANAGEMENT MODULE (MATCHING REFERENCE IMAGE) */}
+      {/* -------------------------------------------------------------------- */}
+      <div className="pt-2">
+        <StaffLeadsModule />
+      </div>
+
+      {/* -------------------------------------------------------------------- */}
+      {/* ROW 4: RECENT CLIENT PROPOSALS */}
       {/* -------------------------------------------------------------------- */}
       <div className="bg-[#0b1426] border border-[#162544] rounded-2xl p-3.5 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
@@ -683,18 +691,18 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
         </div>
 
         {/* Proposals Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+        <div className="overflow-x-auto relative">
+          <table className="w-full text-left text-xs border-separate border-spacing-0 min-w-[850px]">
             <thead>
               <tr className="border-b border-[#14233f] text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                <th className="py-2.5 px-3 w-8">#</th>
-                <th className="py-2.5 px-3">CLIENT NAME</th>
-                <th className="py-2.5 px-3">CATEGORY</th>
-                <th className="py-2.5 px-3">PACKAGE / SERVICE</th>
-                <th className="py-2.5 px-3">AMOUNT (AED)</th>
-                <th className="py-2.5 px-3">CREATED ON</th>
-                <th className="py-2.5 px-3 text-center">STATUS</th>
-                <th className="py-2.5 px-3 text-center">ACTIONS</th>
+                <th className="py-2.5 px-3 w-8 whitespace-nowrap border-b border-[#14233f] bg-[#0b1426]">#</th>
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[160px] border-b border-[#14233f] bg-[#0b1426]">CLIENT NAME</th>
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px] border-b border-[#14233f] bg-[#0b1426]">CATEGORY</th>
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[160px] border-b border-[#14233f] bg-[#0b1426]">PACKAGE / SERVICE</th>
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[120px] border-b border-[#14233f] bg-[#0b1426]">AMOUNT (AED)</th>
+                <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px] border-b border-[#14233f] bg-[#0b1426]">CREATED ON</th>
+                <th className="py-2.5 px-3 text-center whitespace-nowrap min-w-[100px] border-b border-[#14233f] bg-[#0b1426]">STATUS</th>
+                <th className="py-2.5 px-3 text-center whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-30 bg-[#0b1426] border-b border-[#14233f] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#131f38]">
@@ -703,10 +711,10 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
                   key={prop.id}
                   className="hover:bg-[#0f1d38]/60 transition-colors group cursor-pointer"
                 >
-                  <td className="py-3 px-3 text-slate-400 font-semibold">{prop.id}</td>
+                  <td className="py-3 px-3 text-slate-400 font-semibold border-b border-[#131f38]">{prop.id}</td>
 
                   {/* Client with Initials Circle */}
-                  <td className="py-3 px-3">
+                  <td className="py-3 px-3 whitespace-nowrap border-b border-[#131f38]">
                     <div className="flex items-center gap-2.5">
                       <div
                         className={`w-7 h-7 rounded-full text-white font-bold text-[10px] flex items-center justify-center shrink-0 ${prop.initialsBg}`}
@@ -719,15 +727,15 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
                     </div>
                   </td>
 
-                  <td className="py-3 px-3 text-slate-300">{prop.category}</td>
-                  <td className="py-3 px-3 text-slate-300">{prop.packageService}</td>
-                  <td className="py-3 px-3 font-semibold text-white">
+                  <td className="py-3 px-3 text-slate-300 whitespace-nowrap border-b border-[#131f38]">{prop.category}</td>
+                  <td className="py-3 px-3 text-slate-300 whitespace-nowrap border-b border-[#131f38]">{prop.packageService}</td>
+                  <td className="py-3 px-3 font-semibold text-white whitespace-nowrap border-b border-[#131f38]">
                     {prop.amount.toLocaleString()}
                   </td>
-                  <td className="py-3 px-3 text-slate-400">{prop.createdOn}</td>
+                  <td className="py-3 px-3 text-slate-400 whitespace-nowrap border-b border-[#131f38]">{prop.createdOn}</td>
 
                   {/* Status Badge */}
-                  <td className="py-3 px-3 text-center">
+                  <td className="py-3 px-3 text-center whitespace-nowrap border-b border-[#131f38]">
                     <span
                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${prop.statusColor}`}
                     >
@@ -736,7 +744,7 @@ export function SalesStaffDashboard({ user }: SalesStaffDashboardProps) {
                   </td>
 
                   {/* Action Icons: View, Edit, Dots */}
-                  <td className="py-3 px-3 text-center">
+                  <td className="py-3 px-3 text-center whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-20 bg-[#0b1426] group-hover:bg-[#0f1d38] border-b border-[#131f38] border-l border-[#162746] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors">
                     <div className="flex items-center justify-center gap-2 text-slate-400">
                       <Tooltip content="View Details" position="top">
                         <button

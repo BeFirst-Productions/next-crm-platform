@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { LeadEditorForm } from "@/components/leads/LeadEditorForm";
 import { fetchLeadById } from "@/lib/leads-api";
 import type { LeadDto } from "@next-digital-crm/shared-types";
-import { RefreshCw, AlertCircle, ArrowLeft } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
+import { FormSkeleton } from "@/components/ui/Skeleton";
 
 export default function EditLeadPage() {
   const params = useParams();
@@ -47,14 +48,7 @@ export default function EditLeadPage() {
   }, [id]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-[500px] flex flex-col items-center justify-center gap-3">
-        <RefreshCw className="w-6 h-6 text-blue-500 animate-spin" />
-        <span className="text-xs text-slate-400 font-medium">
-          Loading lead record details...
-        </span>
-      </div>
-    );
+    return <FormSkeleton title="Loading Lead Record Details..." fields={6} />;
   }
 
   if (error || !lead) {

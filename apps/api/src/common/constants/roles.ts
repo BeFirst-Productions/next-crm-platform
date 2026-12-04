@@ -156,7 +156,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, string[]> = {
   ],
 
   SALES_STAFF: [
-    "leads:list", "leads:create", "leads:edit",
+    "leads:list", "leads:create", "leads:edit", "leads:delete",
     "clients:list", "clients:create", "clients:edit",
     "proposals:list", "proposals:create", "proposals:edit",
     "invoices:list",

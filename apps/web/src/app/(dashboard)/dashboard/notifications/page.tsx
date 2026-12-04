@@ -34,6 +34,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { DeleteConfirmationModal } from "@/components/ui/DeleteConfirmationModal";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { NotificationListSkeleton } from "@/components/ui/Skeleton";
 import {
   fetchNotifications,
   fetchNotificationStats,
@@ -735,11 +736,7 @@ export default function NotificationsPage() {
 
         {/* Content Body */}
         {isLoading ? (
-          <div className="py-20 text-center">
-            <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-xs font-semibold text-slate-300">Loading notifications...</p>
-            <p className="text-[11px] text-slate-500 mt-1">Retrieving synced database records</p>
-          </div>
+          <NotificationListSkeleton count={7} />
         ) : notifications.length === 0 ? (
           <div className="py-20 text-center">
             <div className="w-14 h-14 rounded-2xl bg-[#121f38] border border-[#162544] flex items-center justify-center text-slate-500 mx-auto mb-3">

@@ -25,6 +25,7 @@ import {
   fetchCategories,
   ServiceCategory,
 } from "@/lib/catalog-api";
+import { FormSkeleton } from "@/components/ui/Skeleton";
 
 interface FeatureRow {
   id?: string;
@@ -123,7 +124,7 @@ const PRESET_PACKAGES: Record<
   },
 };
 
-export default function PackageEditManagerPage() {
+function PackageEditManagerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const typeParam = searchParams.get("type") || "website";
@@ -712,16 +713,16 @@ export default function PackageEditManagerPage() {
 
             {/* Features Table */}
             <div className="border border-[#14223a] rounded-xl overflow-hidden bg-[#070d18]">
-              <div className="max-h-[580px] overflow-y-auto no-scrollbar">
-                <table className="w-full text-left border-collapse">
+              <div className="max-h-[580px] overflow-y-auto overflow-x-auto no-scrollbar relative">
+                <table className="w-full text-left border-separate border-spacing-0">
                   <thead className="sticky top-0 bg-[#080f1d] border-b border-[#14223a] text-[11px] font-semibold text-slate-400 uppercase tracking-wider z-10">
                     <tr>
-                      <th className="py-2.5 px-3 text-center w-10">#</th>
-                      <th className="py-2.5 px-3">Feature Name</th>
-                      <th className="py-2.5 px-3 text-center w-36">
+                      <th className="py-2.5 px-3 text-center w-10 whitespace-nowrap border-b border-[#14223a] bg-[#080f1d]">#</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap border-b border-[#14223a] bg-[#080f1d]">Feature Name</th>
+                      <th className="py-2.5 px-3 text-center w-36 whitespace-nowrap border-b border-[#14223a] bg-[#080f1d]">
                         {category === "Digital Marketing" ? "Included" : "Status"}
                       </th>
-                      <th className="py-2.5 px-3 text-center w-24">Action</th>
+                      <th className="py-2.5 px-3 text-center whitespace-nowrap w-24 min-w-[96px] sticky right-0 z-30 bg-[#080f1d] border-b border-[#14223a] border-l border-[#14223a] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#101c31] text-xs">
@@ -832,7 +833,7 @@ export default function PackageEditManagerPage() {
                             </td>
 
                             {/* Actions Column */}
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap w-24 min-w-[96px] sticky right-0 z-20 bg-[#070d18] group-hover:bg-[#0c1628] border-b border-[#101c31] border-l border-[#14223a] shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors">
                               <div className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
@@ -887,5 +888,13 @@ export default function PackageEditManagerPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PackageEditManagerPage() {
+  return (
+    <React.Suspense fallback={<FormSkeleton title="Loading Package Manager..." fields={6} />}>
+      <PackageEditManagerContent />
+    </React.Suspense>
   );
 }

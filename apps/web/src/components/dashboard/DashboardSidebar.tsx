@@ -8,6 +8,7 @@ import {
   Users,
   UserPlus,
   Package,
+  LayoutTemplate,
   Receipt,
   Building2,
   FileCheck2,
@@ -54,6 +55,11 @@ const PRIMARY_NAV_ITEMS = [
     title: "Package & Add-ons",
     href: "/admin/packages",
     icon: Package,
+  },
+  {
+    title: "Proposal Templates",
+    href: "/admin/proposal-templates",
+    icon: LayoutTemplate,
   },
   {
     title: "Invoice Generator",
@@ -206,6 +212,7 @@ export function DashboardSidebar({ isOpen, onClose }: DashboardSidebarProps) {
             /* Sales Staff Streamlined Menu */
             [
               { title: "Dash board", href: "/dashboard", icon: LayoutDashboard },
+              { title: "Lead Management", href: "/dashboard/leads", icon: UserPlus },
               { title: "Invoice Generator", href: "/dashboard/invoices/new", icon: Receipt },
               { title: "Sales Report", href: "/dashboard/reports", icon: BarChart3 },
               { title: "Commission Report", href: "/dashboard/commissions", icon: Contact },

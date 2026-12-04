@@ -78,52 +78,69 @@ export async function listLeads(params: ListLeadsParams) {
     actorRole,
   } = params;
 
-  // Sales staff only ever see their own assigned leads — enforced server-side
-  const scopedAssignee = actorRole === "SALES_STAFF" ? actorId : (assignedStaffId && assignedStaffId !== "All Staff" ? assignedStaffId : undefined);
+  // Scoping condition for staff or specific assignee filter
+  const andConditions: Prisma.LeadWhereInput[] = [];
+
+  if (actorRole === "SALES_STAFF") {
+    andConditions.push({
+      OR: [
+        { assignedStaffId: actorId },
+        { createdById: actorId },
+      ],
+    });
+  } else if (assignedStaffId && assignedStaffId !== "All Staff") {
+    andConditions.push({ assignedStaffId });
+  }
 
   // Status filter condition
   const statusFilter = normalizeStatusFilter(status);
+  if (statusFilter) {
+    andConditions.push({ status: statusFilter });
+  }
 
   // Priority filter condition
-  const priorityFilter = priority && priority !== "All Priority" && priority !== "ALL"
-    ? { equals: priority.trim(), mode: "insensitive" as const }
-    : undefined;
+  if (priority && priority !== "All Priority" && priority !== "ALL") {
+    andConditions.push({ priority: { equals: priority.trim(), mode: "insensitive" as const } });
+  }
 
   // Source filter condition
-  let sourceFilter: Prisma.LeadWhereInput["source"] = undefined;
   if (sourceId && sourceId !== "All Source") {
-    sourceFilter = { id: sourceId };
+    andConditions.push({ source: { id: sourceId } });
   } else if (source && source !== "All Source") {
-    sourceFilter = { name: { equals: source.trim(), mode: "insensitive" } };
+    andConditions.push({ source: { name: { equals: source.trim(), mode: "insensitive" } } });
+  }
+
+  // Conversion status
+  if (conversionStatus && conversionStatus !== "ALL") {
+    andConditions.push({ conversionStatus: conversionStatus as never });
   }
 
   // Staff name filter condition (for SuperAdmin/Admin searching by staff name)
-  let staffNameFilter: Prisma.LeadWhereInput["assignedStaff"] = undefined;
   if (staff && staff !== "All Staff" && actorRole !== "SALES_STAFF") {
-    staffNameFilter = { name: { contains: staff.trim(), mode: "insensitive" } };
+    andConditions.push({ assignedStaff: { name: { contains: staff.trim(), mode: "insensitive" } } });
   }
 
-  const where: Prisma.LeadWhereInput = {
-    ...(statusFilter ? { status: statusFilter } : {}),
-    ...(priorityFilter ? { priority: priorityFilter } : {}),
-    ...(sourceFilter ? { source: sourceFilter } : {}),
-    ...(conversionStatus && conversionStatus !== "ALL" ? { conversionStatus: conversionStatus as never } : {}),
-    ...(scopedAssignee ? { assignedStaffId: scopedAssignee } : {}),
-    ...(staffNameFilter ? { assignedStaff: staffNameFilter } : {}),
-    ...(researchExecutiveId ? { researchExecutiveId } : {}),
-    ...(industry ? { industry } : {}),
-    ...(search
-      ? {
-        OR: [
-          { companyName: { contains: search, mode: "insensitive" } },
-          { contactPerson: { contains: search, mode: "insensitive" } },
-          { email: { contains: search, mode: "insensitive" } },
-          { phone: { contains: search, mode: "insensitive" } },
-          { customLeadId: { contains: search, mode: "insensitive" } },
-        ],
-      }
-      : {}),
-  };
+  if (researchExecutiveId) {
+    andConditions.push({ researchExecutiveId });
+  }
+
+  if (industry) {
+    andConditions.push({ industry });
+  }
+
+  if (search) {
+    andConditions.push({
+      OR: [
+        { companyName: { contains: search, mode: "insensitive" } },
+        { contactPerson: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+        { customLeadId: { contains: search, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  const where: Prisma.LeadWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
 
   const [items, total] = await Promise.all([
     prisma.lead.findMany({
@@ -146,7 +163,14 @@ export async function listLeads(params: ListLeadsParams) {
 }
 
 export async function getLeadStats(actorId: string, actorRole: RoleName) {
-  const scopedAssignee = actorRole === "SALES_STAFF" ? { assignedStaffId: actorId } : {};
+  const scopedAssignee: Prisma.LeadWhereInput = actorRole === "SALES_STAFF"
+    ? {
+        OR: [
+          { assignedStaffId: actorId },
+          { createdById: actorId },
+        ],
+      }
+    : {};
 
   // Aggregate counts per status
   const total = await prisma.lead.count({ where: scopedAssignee });
@@ -308,7 +332,24 @@ export async function getLeadById(id: string, actorId?: string, actorRole?: Role
       researchExecutive: { select: { id: true, name: true, email: true } },
       createdBy: { select: { id: true, name: true, email: true } },
       source: true,
-      recommendedPackage: { select: { id: true, name: true, price: true, description: true } },
+      recommendedPackage: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          description: true,
+          features: {
+            select: {
+              id: true,
+              featureName: true,
+              featureValue: true,
+              included: true,
+              sortOrder: true,
+            },
+            orderBy: { sortOrder: "asc" },
+          },
+        },
+      },
       client: {
         include: {
           contacts: true,
@@ -316,7 +357,58 @@ export async function getLeadById(id: string, actorId?: string, actorRole?: Role
       },
       notes: { orderBy: { createdAt: "desc" }, include: { author: { select: { id: true, name: true } } } },
       activities: { orderBy: { createdAt: "desc" }, include: { user: { select: { id: true, name: true } } } },
-      proposals: { select: { id: true, proposalNumber: true, status: true, total: true, createdAt: true } },
+      proposals: {
+        select: {
+          id: true,
+          proposalNumber: true,
+          status: true,
+          subtotal: true,
+          discount: true,
+          tax: true,
+          total: true,
+          createdAt: true,
+          pdfUrl: true,
+          items: {
+            select: {
+              id: true,
+              name: true,
+              itemType: true,
+              quantity: true,
+              unitPrice: true,
+              total: true,
+              packageId: true,
+              addonId: true,
+              package: {
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  description: true,
+                  features: {
+                    select: {
+                      id: true,
+                      featureName: true,
+                      featureValue: true,
+                      included: true,
+                      sortOrder: true,
+                    },
+                    orderBy: { sortOrder: "asc" },
+                  },
+                },
+              },
+              addon: {
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  description: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
   if (!lead) throw new NotFoundError("Lead");
@@ -329,7 +421,12 @@ export async function getLeadById(id: string, actorId?: string, actorRole?: Role
   return lead;
 }
 
-export async function createLead(data: Prisma.LeadUncheckedCreateInput, actorId: string) {
+export async function createLead(data: Prisma.LeadUncheckedCreateInput, actorId: string, actorRole?: RoleName) {
+  // If staff is creating the lead, automatically assign it to them if not specified
+  if (actorRole === "SALES_STAFF" && !data.assignedStaffId) {
+    data.assignedStaffId = actorId;
+  }
+
   // Generate auto customLeadId if not provided e.g. LD-1251
   let customLeadId = data.customLeadId;
   if (!customLeadId) {

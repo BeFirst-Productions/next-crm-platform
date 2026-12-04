@@ -9,3 +9,4 @@ export * from "./category.store";
 export * from "./addons.data";
 export * from "./schemas/auth.schema";
 export * from "./schemas/proposal.schema";
+export * from "./template.store";

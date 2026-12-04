@@ -31,7 +31,16 @@ export async function createCategory(
 
 export async function updateCategory(
   id: string,
-  data: Partial<{ name: string; description?: string; hasAddons?: boolean; status?: boolean; sortOrder?: number }>,
+  data: Partial<{
+    name: string;
+    description?: string;
+    hasAddons?: boolean;
+    templateHtml?: string;
+    templatePdfUrl?: string;
+    bgImageUrls?: string[];
+    status?: boolean;
+    sortOrder?: number;
+  }>,
   actorId: string,
 ) {
   const before = await prisma.serviceCategory.findUnique({ where: { id } });

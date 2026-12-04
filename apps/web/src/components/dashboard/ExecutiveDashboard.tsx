@@ -25,6 +25,9 @@ import {
   RefreshCw,
   FileCheck,
   Send,
+  MoreVertical,
+  Download,
+  Printer,
 } from "lucide-react";
 
 // ============================================================================
@@ -327,6 +330,7 @@ const ACTIVITIES_DATA = [
 // ============================================================================
 
 export function ExecutiveDashboard() {
+  const [leadOptionsOpen, setLeadOptionsOpen] = React.useState(false);
   const salesTimeframe = "This Month";
   const packageTimeframe = "This Month";
 
@@ -648,9 +652,53 @@ export function ExecutiveDashboard() {
         {/* Lead Status Pipeline & Leads Table (8 cols) */}
         <div className="lg:col-span-8 bg-[#0b1426] border border-[#162544] rounded-2xl p-5 flex flex-col justify-between shadow-sm">
           <div>
-            <h2 className="text-sm font-bold text-white tracking-wide mb-3.5">
-              Lead Status Pipeline
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
+              <h2 className="text-sm font-bold text-white tracking-wide">
+                Lead Status Pipeline
+              </h2>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/dashboard/leads"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0e1a30] hover:bg-[#162746] border border-[#182b4c] text-xs font-medium text-slate-300 hover:text-white transition-colors"
+                >
+                  <span>Import Leads</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </Link>
+
+                <div className="relative">
+                  <button
+                    onClick={() => setLeadOptionsOpen(!leadOptionsOpen)}
+                    className="p-1.5 rounded-lg bg-[#0e1a30] hover:bg-[#162746] border border-[#182b4c] text-slate-300 hover:text-white transition-colors cursor-pointer"
+                    aria-label="More options"
+                  >
+                    <MoreVertical className="w-3.5 h-3.5" />
+                  </button>
+
+                  {leadOptionsOpen && (
+                    <div className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0b1426] border border-[#182a4a] shadow-2xl py-1.5 z-40 text-xs text-slate-300 animate-slide-up">
+                      <Link
+                        href="/dashboard/leads"
+                        onClick={() => setLeadOptionsOpen(false)}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Export to CSV
+                      </Link>
+                      <button
+                        onClick={() => {
+                          setLeadOptionsOpen(false);
+                          window.print();
+                        }}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#13233f] text-slate-200 transition-colors flex items-center gap-2"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print Report
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
 
             {/* Interlocking Chevron Flow */}
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5 py-1">

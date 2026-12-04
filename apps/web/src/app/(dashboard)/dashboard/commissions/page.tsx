@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useAuthStore } from "@/stores/auth.store";
 import { apiClient } from "@/lib/api-client";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 
 // Fixed reference slabs data (matching Next Media Monthly Sales Commission Slabs)
 const DEFAULT_SLABS: CommissionSlabDto[] = [
@@ -70,9 +71,11 @@ export default function CommissionsPage() {
   const [slabs, setSlabs] = React.useState<CommissionSlabDto[]>(DEFAULT_SLABS);
   const [myProgress, setMyProgress] = React.useState<StaffMonthlyCommissionProgressDto | null>(null);
   const [adminOverview, setAdminOverview] = React.useState<StaffMonthlyCommissionProgressDto[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(false);
 
   const fetchCommissionsData = async () => {
     try {
+      setIsLoading(true);
       // 1. Fetch Slabs
       const slabsRes = await apiClient<CommissionSlabDto[]>("/commissions/slabs");
       if (slabsRes.data && Array.isArray(slabsRes.data) && slabsRes.data.length > 0) {
@@ -98,6 +101,8 @@ export default function CommissionsPage() {
       }
     } catch {
       // Offline fallback handling if DB server initializing
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -416,7 +421,9 @@ export default function CommissionsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-800/60">
-                  {adminOverview.length === 0 ? (
+                  {isLoading ? (
+                    <TableRowsSkeleton columns={7} rows={4} />
+                  ) : adminOverview.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-8 text-surface-500">
                         No staff sales progress records logged for this month yet.

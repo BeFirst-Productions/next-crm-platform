@@ -16,19 +16,16 @@ import {
   Video,
   CheckCircle2,
   Package as PackageIcon,
-  Layers,
   Sparkles,
   X,
   AlertCircle,
   HelpCircle,
-  Upload,
-  FileText,
   Loader2,
+  Smartphone,
 } from "lucide-react";
 import {
   fetchPackages,
   fetchAddons,
-  uploadCategoryTemplate,
   createPackage,
   updatePackage,
   deletePackage,
@@ -43,6 +40,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCategoryStore } from "@/stores";
 import { useToast } from "@/hooks/useToast";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 
 // Category color badges matching modern design aesthetic
 const CATEGORY_COLORS: Record<string, string> = {
@@ -52,6 +50,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   "Social Media": "bg-pink-500/15 text-pink-400 border-pink-500/30",
   "Video Production": "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
   SEO: "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
+  "Mobile App Development": "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
 };
 
 const CATEGORY_ICONS: Record<string, typeof Globe> = {
@@ -61,7 +60,33 @@ const CATEGORY_ICONS: Record<string, typeof Globe> = {
   "Social Media": Share2,
   "Video Production": Video,
   SEO: Sparkles,
+  "Mobile App Development": Smartphone,
 };
+
+function getCategoryIcon(name: string) {
+  if (CATEGORY_ICONS[name]) return CATEGORY_ICONS[name];
+  const lower = name.toLowerCase();
+  if (lower.includes("mobile") || lower.includes("app") || lower.includes("ios") || lower.includes("android")) return Smartphone;
+  if (lower.includes("web") || lower.includes("site")) return Globe;
+  if (lower.includes("market")) return TrendingUp;
+  if (lower.includes("social")) return Share2;
+  if (lower.includes("video")) return Video;
+  if (lower.includes("seo")) return Sparkles;
+  if (lower.includes("commerce") || lower.includes("shop")) return ShoppingCart;
+  return PackageIcon;
+}
+
+function getCategoryColor(name: string) {
+  if (CATEGORY_COLORS[name]) return CATEGORY_COLORS[name];
+  const lower = name.toLowerCase();
+  if (lower.includes("mobile") || lower.includes("app") || lower.includes("ios") || lower.includes("android")) return "bg-cyan-500/15 text-cyan-400 border-cyan-500/30";
+  if (lower.includes("web") || lower.includes("site")) return "bg-blue-500/15 text-blue-400 border-blue-500/30";
+  if (lower.includes("market")) return "bg-amber-500/15 text-amber-400 border-amber-500/30";
+  if (lower.includes("social")) return "bg-pink-500/15 text-pink-400 border-pink-500/30";
+  if (lower.includes("video")) return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+  if (lower.includes("seo")) return "bg-indigo-500/15 text-indigo-400 border-indigo-500/30";
+  return "bg-surface-800 text-surface-400 border-surface-700";
+}
 
 export default function PackageAddonManagerPage() {
   const {
@@ -77,12 +102,12 @@ export default function PackageAddonManagerPage() {
 
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"packages" | "addons" | "overview">("packages");
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
 
   // Filter Bar state
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
 
   // Modal States
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -170,13 +195,49 @@ export default function PackageAddonManagerPage() {
     loadData();
   }, []);
 
+  // Automatically select the first category by default
+  useEffect(() => {
+    if (categories.length > 0) {
+      const exists = categories.some((c) => c.id === selectedCategory);
+      if (!exists) {
+        setSelectedCategory(categories[0].id);
+        setCategoryFilter(categories[0].id);
+      }
+    }
+  }, [categories, selectedCategory]);
+
+  // Lock window scroll on desktop so left category list and right packages table scroll completely independently without affecting each other
+  useEffect(() => {
+    const handleResize = () => {
+      if (typeof window !== "undefined") {
+        if (window.innerWidth >= 1024) {
+          document.documentElement.style.overflow = "hidden";
+          document.body.style.overflow = "hidden";
+        } else {
+          document.documentElement.style.overflow = "";
+          document.body.style.overflow = "";
+        }
+      }
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
   // Filtered packages
   const filteredPackages = useMemo(() => {
+    const activeCat = categoryFilter || selectedCategory;
     return packages.filter((pkg) => {
       const matchCat =
-        categoryFilter === "ALL"
-          ? selectedCategory === "ALL" || pkg.categoryId === selectedCategory
-          : pkg.categoryId === categoryFilter;
+        !activeCat || activeCat === "ALL"
+          ? true
+          : pkg.categoryId === activeCat;
 
       const matchSearch =
         !searchQuery ||
@@ -196,11 +257,12 @@ export default function PackageAddonManagerPage() {
 
   // Filtered addons
   const filteredAddons = useMemo(() => {
+    const activeCat = categoryFilter || selectedCategory;
     return addons.filter((addon) => {
       const matchCat =
-        categoryFilter === "ALL"
-          ? selectedCategory === "ALL" || addon.categoryId === selectedCategory
-          : addon.categoryId === categoryFilter;
+        !activeCat || activeCat === "ALL"
+          ? true
+          : addon.categoryId === activeCat;
 
       const matchSearch =
         !searchQuery ||
@@ -576,9 +638,9 @@ export default function PackageAddonManagerPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="flex flex-col lg:h-[calc(100vh-108px)] lg:max-h-[calc(100vh-108px)] lg:overflow-hidden gap-3 min-h-0">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-800/80 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-surface-800/80 pb-3 shrink-0">
         <div>
           <h1 className="text-xl font-bold text-surface-100 tracking-tight flex items-center gap-2">
             <PackageIcon className="w-5 h-5 text-brand-400" />
@@ -622,125 +684,137 @@ export default function PackageAddonManagerPage() {
         </div>
       </div>
 
-      {/* Grid Layout: Left Sidebar Categories + Right Content Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Categories List (3 cols) */}
-        <div className="lg:col-span-3 space-y-4">
-          <div className="p-4 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-surface-800/60 mb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-surface-300">
-                Categories
-              </h2>
+      {/* Two-Column Independent Workspace */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 items-stretch lg:overflow-hidden">
+        {/* Left Column: Categories List (compact sidebar layout with individual scroll) */}
+        <div className="w-full lg:w-[240px] xl:w-[260px] shrink-0 flex flex-col min-h-0 h-auto lg:h-full">
+          <div className="p-3 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl shadow-xl flex flex-col h-full min-h-0 overflow-hidden">
+            <div className="flex items-center justify-between pb-2.5 border-b border-surface-800/60 mb-2 shrink-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-surface-300">
+                  Categories
+                </h2>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-surface-800 text-surface-400 font-semibold border border-surface-700/60">
+                  {categories.length}
+                </span>
+              </div>
               <button
                 onClick={openAddCategoryModal}
-                className="p-1.5 rounded-lg text-surface-400 hover:text-brand-300 hover:bg-surface-800 transition-colors"
+                className="p-1 rounded-lg text-surface-400 hover:text-brand-300 hover:bg-surface-800 transition-colors"
                 title="Add New Category"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="space-y-1.5">
-              {/* All Categories item */}
-              <button
-                onClick={() => {
-                  setSelectedCategory("ALL");
-                  setCategoryFilter("ALL");
-                }}
-                className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all group",
-                  selectedCategory === "ALL"
-                    ? "bg-brand-600/20 text-brand-300 border border-brand-500/40 font-semibold shadow-glow"
-                    : "text-surface-300 hover:bg-surface-900/80 border border-transparent",
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-surface-800 flex items-center justify-center text-surface-400">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <span className="text-sm font-semibold">All Categories</span>
-                </div>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-surface-800/80 text-surface-400 font-bold">
-                  {String(packages.length).padStart(2, "0")}
-                </span>
-              </button>
-
+            {/* Individual Scrollable Category List with overscroll-contain */}
+            <div className="space-y-1.5 overflow-y-auto overscroll-contain pr-1.5 flex-1 min-h-0">
               {/* Dynamic Categories */}
               {categories.map((cat) => {
-                const IconComp = CATEGORY_ICONS[cat.name] || PackageIcon;
+                const IconComp = getCategoryIcon(cat.name);
                 const catPkgCount = packages.filter((p) => p.categoryId === cat.id).length;
                 const isSelected = selectedCategory === cat.id;
+                const colorClass = getCategoryColor(cat.name);
 
                 return (
-                  <div key={cat.id} className="group/item relative flex items-center">
-                    <button
-                      onClick={() => {
-                        setSelectedCategory(cat.id);
-                        setCategoryFilter(cat.id);
-                      }}
-                      className={cn(
-                        "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left pr-28",
-                        isSelected
-                          ? "bg-brand-600/20 text-brand-300 border border-brand-500/40 font-semibold shadow-glow"
-                          : "text-surface-300 hover:bg-surface-900/80 border border-transparent",
-                        !cat.status && "opacity-60",
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
+                  <div
+                    key={cat.id}
+                    onClick={() => {
+                      setSelectedCategory(cat.id);
+                      setCategoryFilter(cat.id);
+                    }}
+                    className={cn(
+                      "group/item relative rounded-xl border p-2.5 transition-all duration-150 cursor-pointer select-none",
+                      isSelected
+                        ? "bg-brand-600/15 border-brand-500/50 shadow-glow text-brand-200"
+                        : "bg-surface-900/30 border-surface-800/60 hover:bg-surface-900/70 hover:border-surface-700/70 text-surface-300",
+                      !cat.status && "opacity-75",
+                    )}
+                  >
+                    {/* Top Row: Icon + Category Name + Count Badge & Edit */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
                         <div
                           className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center border shrink-0",
-                            CATEGORY_COLORS[cat.name] || "bg-surface-800 text-surface-400 border-surface-700",
+                            "w-7 h-7 rounded-lg flex items-center justify-center border shrink-0 mt-0.5",
+                            colorClass
                           )}
                         >
-                          <IconComp className="w-4 h-4" />
+                          <IconComp className="w-3.5 h-3.5" />
                         </div>
-                        <span className="truncate text-sm font-medium">{cat.name}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="text-xs font-semibold text-surface-100 group-hover:text-white leading-tight block break-words">
+                            {cat.name}
+                          </span>
+                        </div>
                       </div>
-                    </button>
 
-                    <div className="absolute right-2 flex items-center gap-1.5">
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditCategoryModal(cat);
+                          }}
+                          className="opacity-0 group-hover/item:opacity-100 p-1 rounded-md text-surface-400 hover:text-white hover:bg-surface-800 transition-all"
+                          title="Edit Category"
+                        >
+                          <Edit2 className="w-3 h-3" />
+                        </button>
+                        <span
+                          className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-surface-800/90 text-surface-300 border border-surface-700/60 font-bold"
+                          title={`${catPkgCount} packages`}
+                        >
+                          {String(catPkgCount).padStart(2, "0")}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Status Toggle with Label + Add-ons Badge */}
+                    <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-surface-800/50">
                       {/* Category Status Toggle Switch */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleCategoryStatus(cat);
-                        }}
-                        className={cn(
-                          "relative inline-flex h-[18px] w-8 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                          cat.status
-                            ? "bg-emerald-500 shadow-sm shadow-emerald-500/40"
-                            : "bg-surface-700/80 hover:bg-surface-600"
-                        )}
-                        title={cat.status ? "Status: Active (Click to disable)" : "Status: Disabled (Click to enable)"}
+                      <div
+                        className="flex items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
                       >
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCategoryStatus(cat)}
+                          className={cn(
+                            "relative inline-flex h-[16px] w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                            cat.status
+                              ? "bg-emerald-500 shadow-sm shadow-emerald-500/40"
+                              : "bg-surface-700/80 hover:bg-surface-600"
+                          )}
+                          title={cat.status ? "Status: Active (Click to disable)" : "Status: Disabled (Click to enable)"}
+                        >
+                          <span
+                            className={cn(
+                              "pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out my-auto ml-[1px]",
+                              cat.status ? "translate-x-3" : "translate-x-0"
+                            )}
+                          />
+                        </button>
                         <span
                           className={cn(
-                            "pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out my-auto ml-[1px]",
-                            cat.status ? "translate-x-3.5" : "translate-x-0"
+                            "text-[10px] font-medium transition-colors",
+                            cat.status ? "text-emerald-400" : "text-surface-500"
                           )}
-                        />
-                      </button>
+                        >
+                          {cat.status ? "Active" : "Inactive"}
+                        </span>
+                      </div>
 
+                      {/* + Add-ons Badge */}
                       {cat.hasAddons && (
                         <span
-                          className="text-[10px] font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-1.5 py-0.5 rounded hidden sm:inline-block"
+                          className="text-[9px] font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-1.5 py-0.5 rounded-md flex items-center gap-1 shadow-sm"
                           title="Add-ons enabled for this category"
                         >
-                          +Addons
+                          <Sparkles className="w-2.5 h-2.5 text-emerald-400" />
+                          <span>+ Add-ons</span>
                         </span>
                       )}
-                      <button
-                        onClick={() => openEditCategoryModal(cat)}
-                        className="opacity-0 group-hover/item:opacity-100 p-1 text-surface-400 hover:text-surface-100 transition-opacity"
-                        title="Edit Category"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-surface-800/80 text-surface-400 font-bold">
-                        {String(catPkgCount).padStart(2, "0")}
-                      </span>
                     </div>
                   </div>
                 );
@@ -749,14 +823,14 @@ export default function PackageAddonManagerPage() {
           </div>
         </div>
 
-        {/* Right Column: Main Content Table Area (9 cols) */}
-        <div className="lg:col-span-9 space-y-5">
+        {/* Right Column: Main Content Table Area */}
+        <div className="flex-1 min-w-0 w-full flex flex-col min-h-0 h-auto lg:h-full gap-3">
           {/* Main Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-surface-800/80 pb-2">
+          <div className="flex items-center gap-2 border-b border-surface-800/80 pb-2 shrink-0">
             <button
               onClick={() => setActiveTab("packages")}
               className={cn(
-                "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2",
+                "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
                 activeTab === "packages"
                   ? "bg-brand-600/20 text-brand-300 border border-brand-500/40 shadow-glow"
                   : "text-surface-400 hover:text-surface-200 hover:bg-surface-900/50",
@@ -769,7 +843,7 @@ export default function PackageAddonManagerPage() {
               <button
                 onClick={() => setActiveTab("addons")}
                 className={cn(
-                  "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2",
+                  "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
                   activeTab === "addons"
                     ? "bg-brand-600/20 text-brand-300 border border-brand-500/40 shadow-glow"
                     : "text-surface-400 hover:text-surface-200 hover:bg-surface-900/50",
@@ -782,10 +856,10 @@ export default function PackageAddonManagerPage() {
           </div>
 
           {/* Filter Bar */}
-          <div className="p-4 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 flex-1 min-w-[260px]">
+          <div className="p-3 sm:p-3.5 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 flex-1 min-w-[240px]">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-3 top-3 text-surface-500" />
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-surface-500 pointer-events-none" />
                 <input
                   type="text"
                   placeholder={
@@ -793,20 +867,19 @@ export default function PackageAddonManagerPage() {
                   }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-surface-900/80 border border-surface-800 rounded-xl text-sm text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500"
+                  className="w-full pl-9 pr-3.5 py-2 bg-surface-900/80 border border-surface-800 rounded-xl text-xs sm:text-sm text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500"
                 />
               </div>
 
               {/* Category Dropdown Filter */}
               <select
-                value={categoryFilter}
+                value={categoryFilter || selectedCategory}
                 onChange={(e) => {
                   setCategoryFilter(e.target.value);
                   setSelectedCategory(e.target.value);
                 }}
-                className="bg-surface-900/80 border border-surface-800 text-surface-200 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500"
+                className="bg-surface-900/80 border border-surface-800 text-surface-200 text-xs sm:text-sm rounded-xl px-2.5 py-2 focus:outline-none focus:border-brand-500"
               >
-                <option value="ALL">All Categories</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} {!c.status ? "[Disabled]" : ""}
@@ -818,7 +891,7 @@ export default function PackageAddonManagerPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")}
-                className="bg-surface-900/80 border border-surface-800 text-surface-200 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-brand-500"
+                className="bg-surface-900/80 border border-surface-800 text-surface-200 text-xs sm:text-sm rounded-xl px-2.5 py-2 focus:outline-none focus:border-brand-500"
               >
                 <option value="ALL">All Status</option>
                 <option value="ACTIVE">Active</option>
@@ -831,10 +904,11 @@ export default function PackageAddonManagerPage() {
                 onClick={() => {
                   setSearchQuery("");
                   setStatusFilter("ALL");
-                  setCategoryFilter("ALL");
-                  setSelectedCategory("ALL");
+                  const defaultCatId = categories[0]?.id || "";
+                  setCategoryFilter(defaultCatId);
+                  setSelectedCategory(defaultCatId);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-900/80 hover:bg-surface-800 border border-surface-800 text-surface-400 hover:text-surface-100 text-sm font-medium transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-900/80 hover:bg-surface-800 border border-surface-800 text-surface-400 hover:text-surface-100 text-xs sm:text-sm font-medium transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
@@ -844,30 +918,26 @@ export default function PackageAddonManagerPage() {
 
           {/* TAB 1: PACKAGES TABLE */}
           {activeTab === "packages" && (
-            <div className="rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl overflow-hidden shadow-2xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-surface-800/80 bg-surface-900/40 text-surface-400 font-semibold uppercase tracking-wider text-xs">
-                      <th className="py-3.5 px-4">Package</th>
-                      <th className="py-3.5 px-4">Category</th>
-                      <th className="py-3.5 px-4">Price (AED)</th>
-                      <th className="py-3.5 px-4">Duration</th>
-                      <th className="py-3.5 px-4">Features</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4 text-right">Actions</th>
+            <div className="flex-1 min-h-0 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden">
+              <div className="overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0">
+                <table className="w-full text-left text-sm border-separate border-spacing-0 min-w-[760px]">
+                  <thead className="sticky top-0 z-10 bg-surface-900/95 backdrop-blur-md shadow-sm border-b border-surface-800/80">
+                    <tr className="text-surface-400 font-semibold uppercase tracking-wider text-[11px]">
+                      <th className="py-3 px-3.5 min-w-[170px] border-b border-surface-800/80 bg-surface-900">Package</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Category</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Price (AED)</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Duration</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Features</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Status</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-30 bg-surface-900 border-b border-surface-800/80 border-l border-surface-800 shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-800/40 text-surface-200">
                     {loading ? (
-                      <tr>
-                        <td colSpan={7} className="py-8 text-center text-surface-400 text-sm">
-                          Loading packages...
-                        </td>
-                      </tr>
+                      <TableRowsSkeleton columns={7} rows={6} stickyLastColumn />
                     ) : filteredPackages.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-surface-400 text-sm">
+                        <td colSpan={7} className="py-8 text-center text-surface-400 text-xs sm:text-sm border-b border-surface-800/40">
                           No packages found. Click "Add New Package" to create one.
                         </td>
                       </tr>
@@ -876,64 +946,64 @@ export default function PackageAddonManagerPage() {
                         const catName = pkg.category?.name || "Unassigned";
                         return (
                           <tr key={pkg.id} className="hover:bg-surface-900/40 transition-colors group">
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600/30 to-indigo-600/30 border border-brand-500/30 flex items-center justify-center text-brand-300 font-bold shrink-0">
-                                  <PackageIcon className="w-5 h-5" />
+                            <td className="py-3 px-3.5 border-b border-surface-800/40">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-600/30 to-indigo-600/30 border border-brand-500/30 flex items-center justify-center text-brand-300 font-bold shrink-0">
+                                  <PackageIcon className="w-4 h-4" />
                                 </div>
-                                <div>
-                                  <span className="font-bold text-surface-100 block text-sm">
+                                <div className="min-w-0 flex-1">
+                                  <span className="font-bold text-surface-100 block text-xs sm:text-sm truncate" title={pkg.name}>
                                     {pkg.name}
                                   </span>
-                                  <span className="text-xs text-surface-400 block line-clamp-1">
+                                  <span className="text-[11px] text-surface-400 block truncate" title={pkg.description || ""}>
                                     {pkg.description || "No description"}
                                   </span>
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-3 px-3 whitespace-nowrap border-b border-surface-800/40">
                               <span
                                 className={cn(
-                                  "inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border",
+                                  "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
                                   CATEGORY_COLORS[catName] || "bg-surface-800 text-surface-300 border-surface-700",
                                 )}
                               >
                                 {catName}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 font-mono font-bold text-surface-100 text-sm">
+                            <td className="py-3 px-3 font-mono font-bold text-surface-100 text-xs sm:text-sm whitespace-nowrap border-b border-surface-800/40">
                               {Number(pkg.price).toLocaleString()}
                             </td>
-                            <td className="py-3.5 px-4 text-surface-300 font-medium text-sm">
+                            <td className="py-3 px-3 text-surface-300 font-medium text-xs sm:text-sm whitespace-nowrap border-b border-surface-800/40">
                               {pkg.duration || "N/A"}
                             </td>
-                            <td className="py-3.5 px-4">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-900 border border-surface-800 text-surface-300 font-mono text-xs">
-                                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                            <td className="py-3 px-3 whitespace-nowrap border-b border-surface-800/40">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-900 border border-surface-800 text-surface-300 font-mono text-[11px]">
+                                <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
                                 {pkg.features?.length || 0} Features
                               </span>
                             </td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-3 px-3 whitespace-nowrap border-b border-surface-800/40">
                               {pkg.status ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                   Active
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-950/60 text-rose-400 border border-rose-500/30 text-xs font-semibold">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-950/60 text-rose-400 border border-rose-500/30 text-[11px] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                                   Inactive
                                 </span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="py-3 px-3 text-right whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-20 bg-surface-950 group-hover:bg-surface-900 border-b border-surface-800/40 border-l border-surface-800 shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors">
+                              <div className="flex items-center justify-end gap-1">
                                 <button
                                   onClick={() => setViewItem({ type: "package", data: pkg })}
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-surface-400 hover:text-surface-100 hover:border-surface-700 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-surface-400 hover:text-surface-100 hover:border-surface-700 transition-colors"
                                   title="View Details"
                                 >
-                                  <Eye className="w-4 h-4" />
+                                  <Eye className="w-3.5 h-3.5" />
                                 </button>
                                 <Link
                                   href={`/admin/packages/manage?id=${pkg.id}&type=${pkg.category?.name?.toLowerCase().includes("market")
@@ -942,10 +1012,10 @@ export default function PackageAddonManagerPage() {
                                       ? "seo"
                                       : "website"
                                   }`}
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-blue-400 hover:text-blue-300 hover:border-blue-500/40 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-blue-400 hover:text-blue-300 hover:border-blue-500/40 transition-colors"
                                   title="Edit Package Manager"
                                 >
-                                  <Edit2 className="w-4 h-4" />
+                                  <Edit2 className="w-3.5 h-3.5" />
                                 </Link>
                                 <button
                                   onClick={() =>
@@ -955,10 +1025,10 @@ export default function PackageAddonManagerPage() {
                                       name: pkg.name,
                                     })
                                   }
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-rose-400 hover:text-rose-300 hover:border-rose-500/40 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-rose-400 hover:text-rose-300 hover:border-rose-500/40 transition-colors"
                                   title="Delete Package"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -974,9 +1044,9 @@ export default function PackageAddonManagerPage() {
 
           {/* TAB 2: ADD-ONS TABLE */}
           {activeTab === "addons" && (
-            <div className="rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl overflow-hidden shadow-2xl space-y-4 p-4">
-              <div className="flex items-center justify-between border-b border-surface-800/80 pb-3">
-                <h3 className="text-base font-bold text-surface-100 flex items-center gap-2">
+            <div className="flex-1 min-h-0 rounded-2xl bg-surface-950/80 border border-surface-800/80 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between border-b border-surface-800/80 pb-2.5 shrink-0">
+                <h3 className="text-xs sm:text-sm font-bold text-surface-100 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
                   Add-ons Catalog
                 </h3>
@@ -985,29 +1055,25 @@ export default function PackageAddonManagerPage() {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-surface-800/80 bg-surface-900/40 text-surface-400 font-semibold uppercase tracking-wider text-xs">
-                      <th className="py-3.5 px-4">Add-on Name</th>
-                      <th className="py-3.5 px-4">Category</th>
-                      <th className="py-3.5 px-4">Description</th>
-                      <th className="py-3.5 px-4">Price (AED)</th>
-                      <th className="py-3.5 px-4">Tax / VAT</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4 text-right">Actions</th>
+              <div className="overflow-x-auto overflow-y-auto overscroll-contain flex-1 min-h-0">
+                <table className="w-full text-left text-sm border-separate border-spacing-0 min-w-[760px]">
+                  <thead className="sticky top-0 z-10 bg-surface-900/95 backdrop-blur-md shadow-sm border-b border-surface-800/80">
+                    <tr className="text-surface-400 font-semibold uppercase tracking-wider text-[11px]">
+                      <th className="py-3 px-3.5 min-w-[150px] border-b border-surface-800/80 bg-surface-900">Add-on Name</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Category</th>
+                      <th className="py-3 px-3 min-w-[150px] border-b border-surface-800/80 bg-surface-900">Description</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Price (AED)</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Tax / VAT</th>
+                      <th className="py-3 px-3 whitespace-nowrap border-b border-surface-800/80 bg-surface-900">Status</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-30 bg-surface-900 border-b border-surface-800/80 border-l border-surface-800 shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)]">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-800/40 text-surface-200">
                     {loading ? (
-                      <tr>
-                        <td colSpan={7} className="py-8 text-center text-surface-400 text-sm">
-                          Loading add-ons...
-                        </td>
-                      </tr>
+                      <TableRowsSkeleton columns={7} rows={6} stickyLastColumn />
                     ) : filteredAddons.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-surface-400 text-sm">
+                        <td colSpan={7} className="py-8 text-center text-surface-400 text-xs sm:text-sm border-b border-surface-800/40">
                           No add-ons found for selected category. Click "Add New Add-on" to create one.
                         </td>
                       </tr>
@@ -1015,60 +1081,60 @@ export default function PackageAddonManagerPage() {
                       filteredAddons.map((addon) => {
                         const catName = addon.category?.name || "General";
                         return (
-                          <tr key={addon.id} className="hover:bg-surface-900/40 transition-colors">
-                            <td className="py-3.5 px-4 font-bold text-surface-100 text-sm">
-                              <div className="flex items-center gap-2.5">
-                                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-                                <span>{addon.name}</span>
+                          <tr key={addon.id} className="hover:bg-surface-900/40 transition-colors group">
+                            <td className="py-3 px-3.5 font-bold text-surface-100 text-xs sm:text-sm border-b border-surface-800/40">
+                              <div className="flex items-center gap-2">
+                                <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                <span className="truncate">{addon.name}</span>
                               </div>
                             </td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-3 px-3 whitespace-nowrap border-b border-surface-800/40">
                               <span
                                 className={cn(
-                                  "inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border",
+                                  "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
                                   CATEGORY_COLORS[catName] || "bg-surface-800 text-surface-300 border-surface-700",
                                 )}
                               >
                                 {catName}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-surface-400 text-xs max-w-xs truncate">
+                            <td className="py-3 px-3 text-surface-400 text-xs max-w-xs truncate border-b border-surface-800/40">
                               {addon.description || "N/A"}
                             </td>
-                            <td className="py-3.5 px-4 font-mono font-bold text-surface-100 text-sm">
+                            <td className="py-3 px-3 font-mono font-bold text-surface-100 text-xs sm:text-sm whitespace-nowrap border-b border-surface-800/40">
                               {Number(addon.price).toLocaleString()}
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-surface-300 text-sm">
+                            <td className="py-3 px-3 font-mono text-surface-300 text-xs sm:text-sm whitespace-nowrap border-b border-surface-800/40">
                               {addon.taxPercentage}%
                             </td>
-                            <td className="py-3.5 px-4">
+                            <td className="py-3 px-3 whitespace-nowrap border-b border-surface-800/40">
                               {addon.status ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                   Active
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-950/60 text-rose-400 border border-rose-500/30 text-xs font-semibold">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-950/60 text-rose-400 border border-rose-500/30 text-[11px] font-semibold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                                   Inactive
                                 </span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="py-3 px-3 text-right whitespace-nowrap min-w-[110px] w-[110px] sticky right-0 z-20 bg-surface-950 group-hover:bg-surface-900 border-b border-surface-800/40 border-l border-surface-800 shadow-[-4px_0_12px_-2px_rgba(0,0,0,0.5)] transition-colors">
+                              <div className="flex items-center justify-end gap-1">
                                 <button
                                   onClick={() => setViewItem({ type: "addon", data: addon })}
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-surface-400 hover:text-surface-100 hover:border-surface-700 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-surface-400 hover:text-surface-100 hover:border-surface-700 transition-colors"
                                   title="View Details"
                                 >
-                                  <Eye className="w-4 h-4" />
+                                  <Eye className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => openEditAddonModal(addon)}
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-blue-400 hover:text-blue-300 hover:border-blue-500/40 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-blue-400 hover:text-blue-300 hover:border-blue-500/40 transition-colors"
                                   title="Edit Add-on"
                                 >
-                                  <Edit2 className="w-4 h-4" />
+                                  <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() =>
@@ -1078,10 +1144,10 @@ export default function PackageAddonManagerPage() {
                                       name: addon.name,
                                     })
                                   }
-                                  className="p-2 rounded-lg bg-surface-900 border border-surface-800 text-rose-400 hover:text-rose-300 hover:border-rose-500/40 transition-colors"
+                                  className="p-1.5 rounded-lg bg-surface-900 border border-surface-800 text-rose-400 hover:text-rose-300 hover:border-rose-500/40 transition-colors"
                                   title="Delete Add-on"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -1099,31 +1165,55 @@ export default function PackageAddonManagerPage() {
 
       {/* MODAL 1: CREATE / EDIT CATEGORY */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-surface-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-surface-800 pb-3">
-              <h3 className="text-sm font-bold text-surface-100">
-                {editingCategory ? "Edit Category" : "Add New Category"}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsCategoryModalOpen(false);
+          }}
+        >
+          <div
+            className="relative w-full max-w-md mx-auto my-auto rounded-2xl bg-surface-900/90 backdrop-blur-2xl border border-surface-700/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_35px_rgba(99,102,241,0.15)] overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Glowing Sheen */}
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand-500/50 to-transparent pointer-events-none" />
+
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-surface-800/80 flex items-center justify-between shrink-0 bg-surface-950/40">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-300">
+                  <PackageIcon className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-surface-100">
+                    {editingCategory ? "Edit Category" : "Add New Category"}
+                  </h3>
+                  <p className="text-[11px] text-surface-400">
+                    Configure service category and options
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="p-1 text-surface-400 hover:text-surface-100"
+                className="p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-800/80 transition-colors"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {formError && (
-              <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
+            {/* Body */}
+            <div className="px-6 py-5 overflow-y-auto flex-1 space-y-4">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2.5 shadow-sm">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{formError}</span>
+                </div>
+              )}
 
-            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-surface-300 mb-1">
-                  Category Name *
+                <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                  Category Name <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -1134,10 +1224,10 @@ export default function PackageAddonManagerPage() {
                     if (categoryErrors.name) setCategoryErrors((prev) => ({ ...prev, name: undefined }));
                   }}
                   className={cn(
-                    "w-full px-3 py-2 bg-surface-950 border rounded-xl text-xs text-surface-100 focus:outline-none transition-colors",
+                    "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                     categoryErrors.name
-                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                      : "border-surface-800 focus:border-brand-500"
+                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                      : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                   )}
                 />
                 {categoryErrors.name && (
@@ -1149,7 +1239,7 @@ export default function PackageAddonManagerPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-surface-300 mb-1">
+                <label className="block text-xs font-semibold text-surface-200 mb-1.5">
                   Description
                 </label>
                 <textarea
@@ -1157,36 +1247,50 @@ export default function PackageAddonManagerPage() {
                   placeholder="Brief summary of packages in this category"
                   value={categoryForm.description}
                   onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-950 border border-surface-800 rounded-xl text-xs text-surface-100 focus:outline-none focus:border-brand-500"
+                  className="w-full px-3.5 py-2.5 bg-surface-950/70 border border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner"
                 />
               </div>
 
               {/* CRITICAL FEATURE: Enable Add-ons Toggle */}
-              <div className="p-3.5 rounded-xl bg-surface-950 border border-surface-800 flex items-center justify-between">
-                <div>
-                  <label className="text-xs font-bold text-surface-100 block">
+              <div
+                onClick={() => setCategoryForm({ ...categoryForm, hasAddons: !categoryForm.hasAddons })}
+                className="p-3.5 rounded-xl bg-surface-950/60 border border-surface-800 hover:border-surface-700/90 transition-all flex items-center justify-between cursor-pointer group shadow-sm"
+              >
+                <div className="pr-3">
+                  <label className="text-xs font-bold text-surface-100 block group-hover:text-white transition-colors cursor-pointer">
                     Enable Add-ons for this Category
                   </label>
-                  <span className="text-[10px] text-surface-400 block mt-0.5">
+                  <span className="text-[10px] text-surface-400 block mt-0.5 leading-relaxed">
                     When enabled, add-ons can be created &amp; linked specifically under this category.
                   </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={categoryForm.hasAddons}
-                  onChange={(e) => setCategoryForm({ ...categoryForm, hasAddons: e.target.checked })}
-                  className="w-4 h-4 rounded border-surface-700 text-brand-600 focus:ring-brand-500 bg-surface-900"
-                />
+                <button
+                  type="button"
+                  className={cn(
+                    "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                    categoryForm.hasAddons ? "bg-indigo-600 shadow-sm shadow-indigo-500/40" : "bg-surface-800"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out my-auto",
+                      categoryForm.hasAddons ? "translate-x-4" : "translate-x-0"
+                    )}
+                  />
+                </button>
               </div>
 
               {/* Category Status Toggle (Active / Disabled) */}
-              <div className="p-3.5 rounded-xl bg-surface-950 border border-surface-800 flex items-center justify-between">
-                <div>
-                  <label className="text-xs font-bold text-surface-100 flex items-center gap-1.5">
-                    <span className={cn("w-2 h-2 rounded-full", categoryForm.status ? "bg-emerald-400" : "bg-rose-400")} />
+              <div
+                onClick={() => setCategoryForm({ ...categoryForm, status: !categoryForm.status })}
+                className="p-3.5 rounded-xl bg-surface-950/60 border border-surface-800 hover:border-surface-700/90 transition-all flex items-center justify-between cursor-pointer group shadow-sm"
+              >
+                <div className="pr-3">
+                  <label className="text-xs font-bold text-surface-100 flex items-center gap-1.5 group-hover:text-white transition-colors cursor-pointer">
+                    <span className={cn("w-2 h-2 rounded-full", categoryForm.status ? "bg-emerald-400 animate-pulse" : "bg-rose-400")} />
                     Category Status ({categoryForm.status ? "Active" : "Disabled"})
                   </label>
-                  <span className="text-[10px] text-surface-400 block mt-0.5">
+                  <span className="text-[10px] text-surface-400 block mt-0.5 leading-relaxed">
                     {categoryForm.status
                       ? "Category is active and visible across catalog and proposals."
                       : "Category is disabled and marked as inactive."}
@@ -1194,85 +1298,32 @@ export default function PackageAddonManagerPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setCategoryForm({ ...categoryForm, status: !categoryForm.status })}
                   className={cn(
                     "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                    categoryForm.status ? "bg-emerald-500" : "bg-surface-800"
+                    categoryForm.status ? "bg-emerald-500 shadow-sm shadow-emerald-500/40" : "bg-surface-800"
                   )}
                 >
                   <span
                     className={cn(
-                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out",
+                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out my-auto",
                       categoryForm.status ? "translate-x-4" : "translate-x-0"
                     )}
                   />
                 </button>
               </div>
-
-              {/* PDF Proposal Template Upload Section */}
-              {editingCategory && (
-                <div className="p-4 rounded-xl bg-surface-950/90 border border-surface-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <label className="text-xs font-bold text-surface-100 flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-indigo-400" />
-                        Proposal Design Template (PDF)
-                      </label>
-                      <span className="text-[10px] text-surface-400 block mt-0.5">
-                        Upload custom graphic design PDF. Auto-compresses background to WebP via Cloudinary.
-                      </span>
-                    </div>
-                  </div>
-
-                  {editingCategory.templatePdfUrl && (
-                    <div className="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-[11px] flex items-center justify-between">
-                      <span className="truncate">Active Template Configured</span>
-                      <a
-                        href={editingCategory.templatePdfUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline text-emerald-400 font-semibold"
-                      >
-                        View Original
-                      </a>
-                    </div>
-                  )}
-
-                  <label className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl border border-dashed border-indigo-500/40 hover:border-indigo-500 bg-indigo-950/20 text-indigo-300 text-xs font-semibold cursor-pointer transition-all">
-                    <Upload className="w-4 h-4" />
-                    <span>Upload New PDF Template</span>
-                    <input
-                      type="file"
-                      accept=".pdf"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file || !editingCategory) return;
-                        try {
-                          setFormError(null);
-                          await uploadCategoryTemplate(editingCategory.id, file);
-                          loadData();
-                          setIsCategoryModalOpen(false);
-                        } catch (err: unknown) {
-                          setFormError((err as Error).message || "Failed to upload template");
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-              )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-surface-800 pt-4">
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-surface-800/80 flex items-center justify-end gap-2.5 shrink-0 bg-surface-950/40">
               <button
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs text-surface-400 hover:bg-surface-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-medium text-surface-300 hover:text-white hover:bg-surface-800/80 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveCategory}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-500 text-white shadow-glow transition-all"
+                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow-glow transition-all"
               >
                 {editingCategory ? "Update Category" : "Create Category"}
               </button>
@@ -1283,31 +1334,52 @@ export default function PackageAddonManagerPage() {
 
       {/* MODAL 2: CREATE / EDIT PACKAGE */}
       {isPackageModalOpen && (
-        <div className="fixed inset-0 z-50 bg-surface-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-surface-800 pb-3">
-              <h3 className="text-sm font-bold text-surface-100">
-                {editingPackage ? "Edit Package" : "Add New Package"}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsPackageModalOpen(false);
+          }}
+        >
+          <div
+            className="relative w-full max-w-lg mx-auto my-auto rounded-2xl bg-surface-900/90 backdrop-blur-2xl border border-surface-700/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_35px_rgba(99,102,241,0.15)] overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand-500/50 to-transparent pointer-events-none" />
+
+            <div className="px-6 py-4 border-b border-surface-800/80 flex items-center justify-between shrink-0 bg-surface-950/40">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-brand-300">
+                  <PackageIcon className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-surface-100">
+                    {editingPackage ? "Edit Package" : "Add New Package"}
+                  </h3>
+                  <p className="text-[11px] text-surface-400">
+                    Configure package details and features
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setIsPackageModalOpen(false)}
-                className="p-1 text-surface-400 hover:text-surface-100"
+                className="p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-800/80 transition-colors"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2.5 shadow-sm">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className="px-6 py-5 overflow-y-auto flex-1 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-surface-300 mb-1">
-                  Category *
+                <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                  Category <span className="text-rose-400">*</span>
                 </label>
                 <select
                   value={packageForm.categoryId}
@@ -1316,10 +1388,10 @@ export default function PackageAddonManagerPage() {
                     if (packageErrors.categoryId) setPackageErrors((prev) => ({ ...prev, categoryId: undefined }));
                   }}
                   className={cn(
-                    "w-full px-3 py-2 bg-surface-950 border rounded-xl text-xs text-surface-100 focus:outline-none transition-colors",
+                    "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 focus:outline-none transition-all shadow-inner",
                     packageErrors.categoryId
-                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                      : "border-surface-800 focus:border-brand-500"
+                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                      : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                   )}
                 >
                   <option value="">Select Category...</option>
@@ -1338,8 +1410,8 @@ export default function PackageAddonManagerPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-surface-300 mb-1">
-                  Package Name *
+                <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                  Package Name <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -1350,10 +1422,10 @@ export default function PackageAddonManagerPage() {
                     if (packageErrors.name) setPackageErrors((prev) => ({ ...prev, name: undefined }));
                   }}
                   className={cn(
-                    "w-full px-3 py-2 bg-surface-950 border rounded-xl text-xs text-surface-100 focus:outline-none transition-colors",
+                    "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                     packageErrors.name
-                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                      : "border-surface-800 focus:border-brand-500"
+                      ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                      : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                   )}
                 />
                 {packageErrors.name && (
@@ -1365,7 +1437,7 @@ export default function PackageAddonManagerPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-surface-300 mb-1">
+                <label className="block text-xs font-semibold text-surface-200 mb-1.5">
                   Description
                 </label>
                 <textarea
@@ -1373,14 +1445,14 @@ export default function PackageAddonManagerPage() {
                   placeholder="Subtitle or short description"
                   value={packageForm.description}
                   onChange={(e) => setPackageForm({ ...packageForm, description: e.target.value })}
-                  className="w-full px-3 py-2 bg-surface-950 border border-surface-800 rounded-xl text-xs text-surface-100 focus:outline-none focus:border-brand-500"
+                  className="w-full px-3.5 py-2.5 bg-surface-950/70 border border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-surface-300 mb-1">
-                    Price (AED) *
+                  <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                    Price (AED) <span className="text-rose-400">*</span>
                   </label>
                   <input
                     type="number"
@@ -1391,10 +1463,10 @@ export default function PackageAddonManagerPage() {
                       if (packageErrors.price) setPackageErrors((prev) => ({ ...prev, price: undefined }));
                     }}
                     className={cn(
-                      "w-full px-3 py-2 bg-surface-950 border rounded-xl text-xs text-surface-100 focus:outline-none transition-colors",
+                      "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                       packageErrors.price
-                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                        : "border-surface-800 focus:border-brand-500"
+                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                        : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                     )}
                   />
                   {packageErrors.price && (
@@ -1405,7 +1477,7 @@ export default function PackageAddonManagerPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-surface-300 mb-1">
+                  <label className="block text-xs font-semibold text-surface-200 mb-1.5">
                     Duration
                   </label>
                   <input
@@ -1413,13 +1485,13 @@ export default function PackageAddonManagerPage() {
                     placeholder="e.g. 1 Month, 3 Months"
                     value={packageForm.duration}
                     onChange={(e) => setPackageForm({ ...packageForm, duration: e.target.value })}
-                    className="w-full px-3 py-2 bg-surface-950 border border-surface-800 rounded-xl text-xs text-surface-100 focus:outline-none focus:border-brand-500"
+                    className="w-full px-3.5 py-2.5 bg-surface-950/70 border border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner"
                   />
                 </div>
               </div>
 
               {/* Dynamic Features List */}
-              <div className="space-y-2">
+              <div className="p-3.5 rounded-xl bg-surface-950/60 border border-surface-800 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-surface-200">
                     Included Features ({packageForm.features.length})
@@ -1427,7 +1499,7 @@ export default function PackageAddonManagerPage() {
                   <button
                     type="button"
                     onClick={addFeatureRow}
-                    className="text-[11px] text-brand-400 hover:text-brand-300 font-semibold"
+                    className="text-[11px] text-brand-400 hover:text-brand-300 font-semibold transition-colors"
                   >
                     + Add Feature
                   </button>
@@ -1441,12 +1513,12 @@ export default function PackageAddonManagerPage() {
                         placeholder="Feature name..."
                         value={feat.featureName}
                         onChange={(e) => updateFeatureRow(idx, "featureName", e.target.value)}
-                        className="flex-1 px-3 py-1.5 bg-surface-950 border border-surface-800 rounded-lg text-xs text-surface-100"
+                        className="flex-1 px-3 py-1.5 bg-surface-950/80 border border-surface-800 rounded-lg text-xs text-surface-100 focus:outline-none focus:border-brand-500"
                       />
                       <button
                         type="button"
                         onClick={() => removeFeatureRow(idx)}
-                        className="p-1 text-rose-400 hover:text-rose-300"
+                        className="p-1.5 text-rose-400 hover:text-rose-300 rounded-lg hover:bg-rose-950/30 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1456,16 +1528,16 @@ export default function PackageAddonManagerPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-surface-800 pt-4">
+            <div className="px-6 py-4 border-t border-surface-800/80 flex items-center justify-end gap-2.5 shrink-0 bg-surface-950/40">
               <button
                 onClick={() => setIsPackageModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs text-surface-400 hover:bg-surface-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-medium text-surface-300 hover:text-white hover:bg-surface-800/80 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSavePackage}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-500 text-white shadow-glow transition-all"
+                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow-glow transition-all"
               >
                 {editingPackage ? "Update Package" : "Create Package"}
               </button>
@@ -1476,44 +1548,66 @@ export default function PackageAddonManagerPage() {
 
       {/* MODAL 3: CREATE / EDIT ADD-ON (FILTERED TO ADDON-ENABLED CATEGORIES ONLY) */}
       {isAddonModalOpen && (
-        <div className="fixed inset-0 z-50 bg-surface-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-2xl p-7 space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-surface-800 pb-4">
-              <h3 className="text-base font-bold text-surface-100 flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-purple-400" />
-                {editingAddon ? "Edit Add-on" : "Add New Add-on"}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsAddonModalOpen(false);
+          }}
+        >
+          <div
+            className="relative w-full max-w-xl mx-auto my-auto rounded-2xl bg-surface-900/90 backdrop-blur-2xl border border-surface-700/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_35px_rgba(147,51,234,0.15)] overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent pointer-events-none" />
+
+            <div className="px-6 py-4 border-b border-surface-800/80 flex items-center justify-between shrink-0 bg-surface-950/40">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-surface-100">
+                    {editingAddon ? "Edit Add-on" : "Add New Add-on"}
+                  </h3>
+                  <p className="text-[11px] text-surface-400">
+                    Configure add-on item, pricing and tax
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setIsAddonModalOpen(false)}
-                className="p-1.5 text-surface-400 hover:text-surface-100 rounded-lg hover:bg-surface-800 transition-colors"
+                className="p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-800/80 transition-colors"
+                title="Close"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {formError && (
-              <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2.5 shadow-sm">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span>{formError}</span>
               </div>
             )}
 
             {addonEnabledCategories.length === 0 ? (
-              <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-300 text-sm space-y-2">
-                <div className="flex items-center gap-2 font-bold">
-                  <HelpCircle className="w-4 h-4" />
-                  <span>No Add-on Enabled Categories Found</span>
+              <div className="p-6">
+                <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-300 text-xs space-y-2">
+                  <div className="flex items-center gap-2 font-bold">
+                    <HelpCircle className="w-4 h-4" />
+                    <span>No Add-on Enabled Categories Found</span>
+                  </div>
+                  <p>
+                    Per workflow rules, Add-ons can only be added to categories that have "Enable Add-ons" checked.
+                    Please edit a Category first to enable add-ons.
+                  </p>
                 </div>
-                <p>
-                  Per workflow rules, Add-ons can only be added to categories that have "Enable Add-ons" checked.
-                  Please edit a Category first to enable add-ons.
-                </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="px-6 py-5 overflow-y-auto flex-1 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-surface-300 mb-1.5">
-                    Category *
+                  <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                    Category <span className="text-rose-400">*</span>
                   </label>
                   <select
                     value={addonForm.categoryId}
@@ -1522,10 +1616,10 @@ export default function PackageAddonManagerPage() {
                       if (addonErrors.categoryId) setAddonErrors((prev) => ({ ...prev, categoryId: undefined }));
                     }}
                     className={cn(
-                      "w-full px-3.5 py-2.5 bg-surface-950 border rounded-xl text-sm text-surface-100 focus:outline-none transition-colors",
+                      "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 focus:outline-none transition-all shadow-inner",
                       addonErrors.categoryId
-                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                        : "border-surface-800 focus:border-brand-500"
+                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                        : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                     )}
                   >
                     <option value="">Select Category...</option>
@@ -1544,8 +1638,8 @@ export default function PackageAddonManagerPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-surface-300 mb-1.5">
-                    Add-on Name *
+                  <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                    Add-on Name <span className="text-rose-400">*</span>
                   </label>
                   <input
                     type="text"
@@ -1556,10 +1650,10 @@ export default function PackageAddonManagerPage() {
                       if (addonErrors.name) setAddonErrors((prev) => ({ ...prev, name: undefined }));
                     }}
                     className={cn(
-                      "w-full px-3.5 py-2.5 bg-surface-950 border rounded-xl text-sm text-surface-100 focus:outline-none transition-colors",
+                      "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                       addonErrors.name
-                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                        : "border-surface-800 focus:border-brand-500"
+                        ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                        : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                     )}
                   />
                   {addonErrors.name && (
@@ -1571,7 +1665,7 @@ export default function PackageAddonManagerPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-surface-300 mb-1.5">
+                  <label className="block text-xs font-semibold text-surface-200 mb-1.5">
                     Description
                   </label>
                   <textarea
@@ -1579,14 +1673,14 @@ export default function PackageAddonManagerPage() {
                     placeholder="e.g. Add extra page to your website"
                     value={addonForm.description}
                     onChange={(e) => setAddonForm({ ...addonForm, description: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-surface-950 border border-surface-800 rounded-xl text-sm text-surface-100 focus:outline-none focus:border-brand-500"
+                    className="w-full px-3.5 py-2.5 bg-surface-950/70 border border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-surface-300 mb-1.5">
-                      Price (AED) *
+                    <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                      Price (AED) <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="number"
@@ -1597,10 +1691,10 @@ export default function PackageAddonManagerPage() {
                         if (addonErrors.price) setAddonErrors((prev) => ({ ...prev, price: undefined }));
                       }}
                       className={cn(
-                        "w-full px-3.5 py-2.5 bg-surface-950 border rounded-xl text-sm text-surface-100 focus:outline-none transition-colors",
+                        "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                         addonErrors.price
-                          ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                          : "border-surface-800 focus:border-brand-500"
+                          ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                          : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                       )}
                     />
                     {addonErrors.price && (
@@ -1611,8 +1705,8 @@ export default function PackageAddonManagerPage() {
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-surface-300 mb-1.5">
-                      Tax / VAT % *
+                    <label className="block text-xs font-semibold text-surface-200 mb-1.5">
+                      Tax / VAT % <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="number"
@@ -1623,10 +1717,10 @@ export default function PackageAddonManagerPage() {
                         if (addonErrors.taxPercentage) setAddonErrors((prev) => ({ ...prev, taxPercentage: undefined }));
                       }}
                       className={cn(
-                        "w-full px-3.5 py-2.5 bg-surface-950 border rounded-xl text-sm text-surface-100 focus:outline-none transition-colors",
+                        "w-full px-3.5 py-2.5 bg-surface-950/70 border rounded-xl text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-all shadow-inner",
                         addonErrors.taxPercentage
-                          ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/10"
-                          : "border-surface-800 focus:border-brand-500"
+                          ? "border-rose-500/80 focus:border-rose-500 bg-rose-950/20"
+                          : "border-surface-800 hover:border-surface-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30"
                       )}
                     />
                     {addonErrors.taxPercentage && (
@@ -1638,26 +1732,29 @@ export default function PackageAddonManagerPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-950 border border-surface-800 flex items-center justify-between">
-                  <div>
-                    <label className="text-xs font-semibold text-surface-200 block">
+                <div
+                  onClick={() => setAddonForm({ ...addonForm, status: !addonForm.status })}
+                  className="p-3.5 rounded-xl bg-surface-950/60 border border-surface-800 hover:border-surface-700/90 transition-all flex items-center justify-between cursor-pointer group shadow-sm"
+                >
+                  <div className="pr-3">
+                    <label className="text-xs font-bold text-surface-100 flex items-center gap-1.5 group-hover:text-white transition-colors cursor-pointer">
+                      <span className={cn("w-2 h-2 rounded-full", addonForm.status ? "bg-emerald-400 animate-pulse" : "bg-rose-400")} />
                       Add-on Status ({addonForm.status ? "Active" : "Inactive"})
                     </label>
-                    <span className="text-[11px] text-surface-400 block mt-0.5">
-                      Enable or disable availability for this add-on item
+                    <span className="text-[10px] text-surface-400 block mt-0.5 leading-relaxed">
+                      Enable or disable availability for this add-on item in catalog
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setAddonForm({ ...addonForm, status: !addonForm.status })}
                     className={cn(
                       "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
-                      addonForm.status ? "bg-emerald-500" : "bg-surface-800"
+                      addonForm.status ? "bg-emerald-500 shadow-sm shadow-emerald-500/40" : "bg-surface-800"
                     )}
                   >
                     <span
                       className={cn(
-                        "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out",
+                        "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out my-auto",
                         addonForm.status ? "translate-x-4" : "translate-x-0"
                       )}
                     />
@@ -1666,11 +1763,11 @@ export default function PackageAddonManagerPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 border-t border-surface-800 pt-4">
+            <div className="px-6 py-4 border-t border-surface-800/80 flex items-center justify-end gap-2.5 shrink-0 bg-surface-950/40">
               <button
                 onClick={() => setIsAddonModalOpen(false)}
                 disabled={isSubmittingAddon}
-                className="px-4 py-2.5 rounded-xl text-sm text-surface-400 hover:bg-surface-800 disabled:opacity-50 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-medium text-surface-300 hover:text-white hover:bg-surface-800/80 disabled:opacity-50 transition-colors"
               >
                 Cancel
               </button>
@@ -1678,14 +1775,14 @@ export default function PackageAddonManagerPage() {
                 <button
                   onClick={handleSaveAddon}
                   disabled={isSubmittingAddon}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-glow transition-all flex items-center gap-2"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-glow transition-all flex items-center gap-2"
                 >
-                  {isSubmittingAddon && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmittingAddon && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
                     {isSubmittingAddon
                       ? editingAddon
                         ? "Updating..."
-                        : "Saving to DB..."
+                        : "Saving..."
                       : editingAddon
                         ? "Update Add-on"
                         : "Create Add-on"}
@@ -1699,31 +1796,40 @@ export default function PackageAddonManagerPage() {
 
       {/* MODAL 4: DELETE CONFIRMATION */}
       {deleteConfirmation && (
-        <div className="fixed inset-0 z-50 bg-surface-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-sm p-6 space-y-4 shadow-2xl text-center">
-            <div className="w-12 h-12 rounded-full bg-rose-950/60 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto">
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeleteConfirmation(null);
+          }}
+        >
+          <div
+            className="relative w-full max-w-sm mx-auto my-auto rounded-2xl bg-surface-900/90 backdrop-blur-2xl border border-surface-700/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_35px_rgba(244,63,94,0.15)] p-6 space-y-4 text-center overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-rose-500/50 to-transparent pointer-events-none" />
+            <div className="w-12 h-12 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto shadow-sm">
               <Trash2 className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-surface-100">
+              <h3 className="text-base font-bold text-surface-100">
                 Delete {deleteConfirmation.type.toUpperCase()}?
               </h3>
-              <p className="text-xs text-surface-400 mt-1">
+              <p className="text-xs text-surface-400 mt-1.5 leading-relaxed">
                 Are you sure you want to delete{" "}
                 <span className="text-surface-100 font-semibold">"{deleteConfirmation.name}"</span>?
                 This action cannot be undone.
               </p>
             </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
+            <div className="flex items-center justify-center gap-2.5 pt-2">
               <button
                 onClick={() => setDeleteConfirmation(null)}
-                className="px-4 py-2 rounded-xl text-xs text-surface-400 hover:bg-surface-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-medium text-surface-300 hover:text-white hover:bg-surface-800/80 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-glow transition-all"
+                className="px-5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-glow transition-all"
               >
                 Delete Now
               </button>
@@ -1734,48 +1840,74 @@ export default function PackageAddonManagerPage() {
 
       {/* MODAL 5: VIEW DETAILS MODAL */}
       {viewItem && (
-        <div className="fixed inset-0 z-50 bg-surface-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-surface-800 pb-3">
-              <h3 className="text-sm font-bold text-surface-100">
-                {viewItem.type === "package" ? "Package Details" : "Add-on Details"}
-              </h3>
-              <button onClick={() => setViewItem(null)} className="p-1 text-surface-400 hover:text-surface-100">
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setViewItem(null);
+          }}
+        >
+          <div
+            className="relative w-full max-w-md mx-auto my-auto rounded-2xl bg-surface-900/90 backdrop-blur-2xl border border-surface-700/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_35px_rgba(99,102,241,0.15)] overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent pointer-events-none" />
+
+            <div className="px-6 py-4 border-b border-surface-800/80 flex items-center justify-between shrink-0 bg-surface-950/40">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
+                  <Eye className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-surface-100">
+                    {viewItem.type === "package" ? "Package Details" : "Add-on Details"}
+                  </h3>
+                  <p className="text-[11px] text-surface-400">
+                    Complete catalog specification
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setViewItem(null)}
+                className="p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-800/80 transition-colors"
+                title="Close"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <span className="text-surface-400 block text-[10px] uppercase font-bold">Name</span>
-                <span className="font-bold text-surface-100 text-sm">{viewItem.data.name}</span>
+            <div className="px-6 py-5 overflow-y-auto flex-1 space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-surface-950/50 border border-surface-800/80">
+                <span className="text-surface-400 block text-[10px] uppercase font-bold tracking-wider mb-1">Name</span>
+                <span className="font-bold text-surface-100 text-sm block">{viewItem.data.name}</span>
               </div>
-              <div>
-                <span className="text-surface-400 block text-[10px] uppercase font-bold">Category</span>
-                <span className="text-surface-200">{viewItem.data.category?.name || "Unassigned"}</span>
-              </div>
-              <div>
-                <span className="text-surface-400 block text-[10px] uppercase font-bold">Price</span>
-                <span className="font-mono text-brand-300 font-bold text-sm">
-                  AED {Number(viewItem.data.price).toLocaleString()}
-                </span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-surface-950/50 border border-surface-800/80">
+                  <span className="text-surface-400 block text-[10px] uppercase font-bold tracking-wider mb-1">Category</span>
+                  <span className="text-surface-200 font-medium">{viewItem.data.category?.name || "Unassigned"}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-950/50 border border-surface-800/80">
+                  <span className="text-surface-400 block text-[10px] uppercase font-bold tracking-wider mb-1">Price</span>
+                  <span className="font-mono text-brand-300 font-bold text-sm block">
+                    AED {Number(viewItem.data.price).toLocaleString()}
+                  </span>
+                </div>
               </div>
               {viewItem.data.description && (
-                <div>
-                  <span className="text-surface-400 block text-[10px] uppercase font-bold">Description</span>
-                  <span className="text-surface-300">{viewItem.data.description}</span>
+                <div className="p-3 rounded-xl bg-surface-950/50 border border-surface-800/80">
+                  <span className="text-surface-400 block text-[10px] uppercase font-bold tracking-wider mb-1">Description</span>
+                  <span className="text-surface-300 leading-relaxed block">{viewItem.data.description}</span>
                 </div>
               )}
 
               {viewItem.type === "package" && (viewItem.data as PackageItem).features?.length > 0 && (
-                <div className="pt-2 border-t border-surface-800">
-                  <span className="text-surface-400 block text-[10px] uppercase font-bold mb-2">
-                    Included Features
+                <div className="p-3.5 rounded-xl bg-surface-950/50 border border-surface-800/80 space-y-2">
+                  <span className="text-surface-400 block text-[10px] uppercase font-bold tracking-wider">
+                    Included Features ({(viewItem.data as PackageItem).features.length})
                   </span>
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-1.5 pt-1">
                     {(viewItem.data as PackageItem).features.map((f, idx) => (
                       <li key={idx} className="flex items-center gap-2 text-surface-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                         <span>{f.featureName}</span>
                       </li>
                     ))}
@@ -1784,10 +1916,10 @@ export default function PackageAddonManagerPage() {
               )}
             </div>
 
-            <div className="border-t border-surface-800 pt-3 text-right">
+            <div className="px-6 py-3.5 border-t border-surface-800/80 flex items-center justify-end shrink-0 bg-surface-950/40">
               <button
                 onClick={() => setViewItem(null)}
-                className="px-4 py-2 rounded-xl text-xs bg-surface-800 hover:bg-surface-700 text-surface-200"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-surface-800 hover:bg-surface-700 text-surface-100 transition-colors"
               >
                 Close
               </button>

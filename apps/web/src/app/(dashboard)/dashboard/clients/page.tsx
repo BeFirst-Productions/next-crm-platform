@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth.store";
+import { StatCardsSkeleton, CardGridSkeleton } from "@/components/ui/Skeleton";
 
 const MOCK_CLIENTS: ClientDto[] = [
   {
@@ -71,7 +72,8 @@ const MOCK_CLIENTS: ClientDto[] = [
 ];
 
 export default function ClientsDirectoryPage() {
-  const [clients, setClients] = React.useState<ClientDto[]>(MOCK_CLIENTS);
+  const [clients, setClients] = React.useState<ClientDto[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
   const [selectedClient, setSelectedClient] = React.useState<ClientDto | null>(null);
@@ -82,13 +84,19 @@ export default function ClientsDirectoryPage() {
 
   const fetchClients = async () => {
     try {
+      setIsLoading(true);
       const res = await apiClient<ClientDto[]>("/clients");
       const items = Array.isArray(res.data) ? res.data : (res.data as any)?.items;
       if (items && Array.isArray(items)) {
         setClients(items);
+      } else {
+        setClients(MOCK_CLIENTS);
       }
     } catch {
       // Use seeded fallback if offline
+      setClients(MOCK_CLIENTS);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -151,45 +159,49 @@ export default function ClientsDirectoryPage() {
       </div>
 
       {/* KPI Ribbon */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="bg-surface-900/60 border-surface-800">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-surface-400 font-medium">Total Registered Clients</p>
-              <h3 className="text-2xl font-bold text-surface-50 mt-1">{totalClients}</h3>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <Building2 className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
+      {isLoading ? (
+        <StatCardsSkeleton count={3} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="bg-surface-900/60 border-surface-800">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-surface-400 font-medium">Total Registered Clients</p>
+                <h3 className="text-2xl font-bold text-surface-50 mt-1">{totalClients}</h3>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <Building2 className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-surface-900/60 border-surface-800">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-surface-400 font-medium">Active Retainer Accounts</p>
-              <h3 className="text-2xl font-bold text-emerald-400 mt-1">{activeClients}</h3>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="bg-surface-900/60 border-surface-800">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-surface-400 font-medium">Active Retainer Accounts</p>
+                <h3 className="text-2xl font-bold text-emerald-400 mt-1">{activeClients}</h3>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-surface-900/60 border-surface-800">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-surface-400 font-medium">Total Converted Value (AED)</p>
-              <h3 className="text-2xl font-bold text-surface-50 mt-1">
-                AED {totalRevenueConverted.toLocaleString()}
-              </h3>
-            </div>
-            <div className="p-3 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
-              <DollarSign className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          <Card className="bg-surface-900/60 border-surface-800">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs text-surface-400 font-medium">Total Converted Value (AED)</p>
+                <h3 className="text-2xl font-bold text-surface-50 mt-1">
+                  AED {totalRevenueConverted.toLocaleString()}
+                </h3>
+              </div>
+              <div className="p-3 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                <DollarSign className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Controls Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-4 bg-surface-900/80 border border-surface-800 rounded-2xl">
@@ -222,13 +234,15 @@ export default function ClientsDirectoryPage() {
       </div>
 
       {/* Client Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredClients.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-surface-400 bg-surface-900/50 border border-surface-800 rounded-2xl">
-            No active clients registered yet. Convert leads from the <strong>Leads Management</strong> tab to automatically populate this client directory.
-          </div>
-        ) : (
-          filteredClients.map((client) => (
+      {isLoading ? (
+        <CardGridSkeleton count={6} />
+      ) : filteredClients.length === 0 ? (
+        <div className="col-span-full py-12 text-center text-surface-400 bg-surface-900/50 border border-surface-800 rounded-2xl">
+          No active clients registered yet. Convert leads from the <strong>Leads Management</strong> tab to automatically populate this client directory.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredClients.map((client) => (
             <div
               key={client.id}
               onClick={() => setSelectedClient(client)}
@@ -291,9 +305,9 @@ export default function ClientsDirectoryPage() {
                 </div>
               )}
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Inspect Client Detail Modal */}
       {selectedClient && (
